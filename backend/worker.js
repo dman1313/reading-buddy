@@ -1010,6 +1010,7 @@ async function route(request, env) {
       version: API_VERSION,
       aiConfigured,
       search: env.BRAVE_SEARCH_API_KEY ? 'brave' : env.TAVILY_API_KEY ? 'tavily' : typeof env.SEARCH_FN === 'function' ? 'local' : 'keyless',
+      db: hasDb(env),
     });
   }
 
@@ -1023,6 +1024,27 @@ async function route(request, env) {
     return handleQuestions(request, env);
   }
 
+  if (path === '/api/auth/signup' && request.method === 'POST') {
+    checkRateLimit(request, env);
+    return handleAuthSignup(request, env);
+  }
+  if (path === '/api/auth/login' && request.method === 'POST') {
+    checkRateLimit(request, env);
+    return handleAuthLogin(request, env);
+  }
+  if (path === '/api/auth/logout' && request.method === 'POST') {
+    return handleAuthLogout(request, env);
+  }
+  if (path === '/api/auth/me' && request.method === 'GET') {
+    return handleAuthMe(request, env);
+  }
+  if (path === '/api/reading/log' && request.method === 'GET') {
+    return handleReadingLogList(request, env);
+  }
+  if (path === '/api/reading/log' && request.method === 'POST') {
+    return handleReadingLogSave(request, env);
+  }
+
   if (path.startsWith('/api/')) {
     return errorResponse(request, env, 404, 'not-found', 'Buddy does not know that API path.');
   }
@@ -1030,6 +1052,379 @@ async function route(request, env) {
   return errorResponse(request, env, 404, 'not-found', 'Reading Buddy API is running. Try /api/health.');
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  Auth + reading log (D1)                                            */
+/* ------------------------------------------------------------------ */
+
+const SESSION_COOKIE = 'rb_session';
+const SESSION_DAYS = 30;
+const CERTIFICATE_MINUTES = 60;
+
+function hasDb(env) {
+  return !!(env && env.DB && typeof env.DB.prepare === 'function');
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function makeId(prefix) {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  let hex = '';
+  for (const b of bytes) hex += b.toString(16).padStart(2, '0');
+  return prefix + '_' + hex;
+}
+
+function toHex(bytes) {
+  let out = '';
+  for (const b of new Uint8Array(bytes)) out += b.toString(16).padStart(2, '0');
+  return out;
+}
+
+function fromHex(hex) {
+  const clean = String(hex || '');
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i += 1) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+async function sha256Hex(text) {
+  const data = new TextEncoder().encode(String(text));
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return toHex(new Uint8Array(hash));
+}
+
+async function hashPin(pin, saltHex) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(String(pin)),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(saltHex), iterations: 100000 },
+    key,
+    256
+  );
+  return toHex(new Uint8Array(bits));
+}
+
+function safeEqualHex(a, b) {
+  const aa = String(a || '');
+  const bb = String(b || '');
+  if (aa.length !== bb.length || !aa.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aa.length; i += 1) diff |= aa.charCodeAt(i) ^ bb.charCodeAt(i);
+  return diff === 0;
+}
+
+function normaliseUsername(value) {
+  return cleanText(value, 24).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+}
+
+function validUsername(value) {
+  return /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
+}
+
+function normaliseName(value) {
+  return cleanText(value, 40);
+}
+
+function validPin(value) {
+  return /^\d{4,6}$/.test(String(value || ''));
+}
+
+function parseCookies(request) {
+  const header = request.headers.get('cookie') || '';
+  const out = {};
+  header.split(';').forEach((part) => {
+    const index = part.indexOf('=');
+    if (index < 0) return;
+    const key = part.slice(0, index).trim();
+    const value = part.slice(index + 1).trim();
+    if (key) out[key] = decodeURIComponent(value || '');
+  });
+  return out;
+}
+
+function cookieHeader(request, value, maxAge) {
+  const url = new URL(request.url);
+  const secure = url.protocol === 'https:' ? '; Secure' : '';
+  const age = typeof maxAge === 'number' ? '; Max-Age=' + Math.max(0, Math.floor(maxAge)) : '';
+  return SESSION_COOKIE + '=' + encodeURIComponent(value) + '; Path=/; HttpOnly; SameSite=Lax' + secure + age;
+}
+
+function clearSessionCookie(request) {
+  return cookieHeader(request, '', 0);
+}
+
+function sessionToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes);
+}
+
+function publicUser(row) {
+  if (!row) return null;
+  return { id: row.id, username: row.username, name: row.name, createdAt: row.created_at };
+}
+
+async function dbGet(env, sql, ...binds) {
+  const stmt = env.DB.prepare(sql).bind(...binds);
+  return stmt.first();
+}
+
+async function dbAll(env, sql, ...binds) {
+  const stmt = env.DB.prepare(sql).bind(...binds);
+  const result = await stmt.all();
+  return Array.isArray(result && result.results) ? result.results : [];
+}
+
+async function dbRun(env, sql, ...binds) {
+  const stmt = env.DB.prepare(sql).bind(...binds);
+  return stmt.run();
+}
+
+async function getAuthUser(request, env) {
+  if (!hasDb(env)) return null;
+  const cookies = parseCookies(request);
+  const token = cookies[SESSION_COOKIE];
+  if (!token || token.length < 32) return null;
+  const tokenHash = await sha256Hex(token);
+  const row = await dbGet(
+    env,
+    `SELECT s.id as session_id, s.expires_at, u.id, u.username, u.name, u.created_at
+       FROM auth_sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = ? LIMIT 1`,
+    tokenHash
+  );
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() < Date.now()) {
+    try { await dbRun(env, 'DELETE FROM auth_sessions WHERE id = ?', row.session_id); } catch (_e) {}
+    return null;
+  }
+  return publicUser(row);
+}
+
+async function createSession(request, env, userId) {
+  const token = sessionToken();
+  const tokenHash = await sha256Hex(token);
+  const id = makeId('sess');
+  const createdAt = nowIso();
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await dbRun(
+    env,
+    'INSERT INTO auth_sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)',
+    id, userId, tokenHash, expiresAt, createdAt
+  );
+  return { token, cookie: cookieHeader(request, token, SESSION_DAYS * 24 * 60 * 60) };
+}
+
+async function requireDb(env) {
+  if (!hasDb(env)) {
+    throw new ApiError(503, 'db-not-configured', 'The reading log is not set up yet. Please try again soon.');
+  }
+}
+
+function authJson(data, request, env, status = 200, extraHeaders = {}) {
+  return jsonResponse(request, env, data, status, extraHeaders);
+}
+
+function readSessionMinutes(row) {
+  const n = Number(row && row.minutes);
+  return Number.isFinite(n) && n >= 0 ? Math.min(600, Math.round(n)) : 0;
+}
+
+async function readingTotals(env, userId) {
+  const row = await dbGet(
+    env,
+    `SELECT
+      COUNT(*) AS sessions_count,
+      COALESCE(SUM(minutes), 0) AS total_minutes,
+      COALESCE(SUM(points), 0) AS total_points,
+      COALESCE(SUM(CASE WHEN kind = 'book' THEN 1 ELSE 0 END), 0) AS books_count,
+      COALESCE(SUM(CASE WHEN kind = 'story' THEN 1 ELSE 0 END), 0) AS stories_count
+    FROM reading_log WHERE user_id = ?`,
+    userId
+  );
+  const totalMinutes = Number(row && row.total_minutes) || 0;
+  const totalPoints = Number(row && row.total_points) || 0;
+  return {
+    sessionsCount: Number(row && row.sessions_count) || 0,
+    totalMinutes,
+    totalPoints,
+    booksCount: Number(row && row.books_count) || 0,
+    storiesCount: Number(row && row.stories_count) || 0,
+    certificateEarned: totalMinutes >= CERTIFICATE_MINUTES,
+    certificateGoalMinutes: CERTIFICATE_MINUTES,
+    minutesToCertificate: Math.max(0, CERTIFICATE_MINUTES - totalMinutes),
+  };
+}
+
+function normaliseReadingLogInput(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new ApiError(400, 'bad-request', 'Reading log details were missing.');
+  }
+  const kind = cleanText(body.kind, 20).toLowerCase();
+  if (!['story', 'book', 'retell'].includes(kind)) {
+    throw new ApiError(400, 'bad-request', 'Reading log kind was not recognised.');
+  }
+  const bookTitle = cleanText(body.bookTitle || body.book, 120);
+  if (!bookTitle) throw new ApiError(400, 'bad-request', 'A book or story title is needed.');
+  const minutesRaw = Number(body.minutes);
+  const minutes = Number.isFinite(minutesRaw) ? Math.min(600, Math.max(0, Math.round(minutesRaw))) : 0;
+  const score = Math.min(10, Math.max(0, Math.round(Number(body.score) || 0)));
+  const questionCount = Math.min(20, Math.max(0, Math.round(Number(body.questionCount) || 0)));
+  const correct = Math.min(questionCount, Math.max(0, Math.round(Number(body.correct) || 0)));
+  const points = Math.min(10000, Math.max(0, Math.round(Number(body.points) || 0)));
+  const passed = body.passed === false ? 0 : 1;
+  return {
+    id: cleanText(body.id, 120) || makeId('log'),
+    kind,
+    bookTitle,
+    author: cleanText(body.author, 120),
+    pageFrom: cleanText(body.pageFrom, 20),
+    pageTo: cleanText(body.pageTo, 20),
+    minutes,
+    score,
+    correct,
+    questionCount,
+    points,
+    passed,
+    sourceNote: cleanText(body.sourceNote, 500),
+    detailsJson: JSON.stringify({
+      questions: Array.isArray(body.questions) ? body.questions.slice(0, 10) : undefined,
+      bonus: Number(body.bonus) || 0,
+      pages: Number(body.pages) || 0,
+      breakdown: body.breakdown && typeof body.breakdown === 'object' ? body.breakdown : undefined,
+    }).slice(0, 8000),
+    createdAt: cleanText(body.createdAt, 40) || nowIso(),
+  };
+}
+
+async function handleAuthSignup(request, env) {
+  await requireDb(env);
+  const body = await readJsonBody(request);
+  const name = normaliseName(body.name);
+  const username = normaliseUsername(body.username);
+  const pin = String(body.pin || '').trim();
+  if (!name || name.length < 2) throw new ApiError(400, 'bad-name', 'Please enter your name.');
+  if (!validUsername(username)) {
+    throw new ApiError(400, 'bad-username', 'Choose a username with 3 to 24 letters, numbers, _ or -.');
+  }
+  if (!validPin(pin)) throw new ApiError(400, 'bad-pin', 'Choose a 4 to 6 digit PIN.');
+  const existing = await dbGet(env, 'SELECT id FROM users WHERE username = ? LIMIT 1', username);
+  if (existing) throw new ApiError(409, 'username-taken', 'That username is already taken. Try another one.');
+  const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+  const pinHash = await hashPin(pin, salt);
+  const user = { id: makeId('usr'), username, name, pin_salt: salt, pin_hash: pinHash, created_at: nowIso() };
+  await dbRun(
+    env,
+    'INSERT INTO users (id, username, name, pin_salt, pin_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    user.id, user.username, user.name, user.pin_salt, user.pin_hash, user.created_at
+  );
+  const session = await createSession(request, env, user.id);
+  const totals = await readingTotals(env, user.id);
+  return authJson({ ok: true, user: publicUser(user), totals }, request, env, 201, { 'Set-Cookie': session.cookie });
+}
+
+async function handleAuthLogin(request, env) {
+  await requireDb(env);
+  const body = await readJsonBody(request);
+  const username = normaliseUsername(body.username);
+  const pin = String(body.pin || '').trim();
+  if (!validUsername(username) || !validPin(pin)) {
+    throw new ApiError(401, 'bad-login', 'That username or PIN was not right.');
+  }
+  const user = await dbGet(env, 'SELECT id, username, name, pin_salt, pin_hash, created_at FROM users WHERE username = ? LIMIT 1', username);
+  if (!user) throw new ApiError(401, 'bad-login', 'That username or PIN was not right.');
+  const pinHash = await hashPin(pin, user.pin_salt);
+  if (!safeEqualHex(pinHash, user.pin_hash)) {
+    throw new ApiError(401, 'bad-login', 'That username or PIN was not right.');
+  }
+  const session = await createSession(request, env, user.id);
+  const totals = await readingTotals(env, user.id);
+  return authJson({ ok: true, user: publicUser(user), totals }, request, env, 200, { 'Set-Cookie': session.cookie });
+}
+
+async function handleAuthLogout(request, env) {
+  await requireDb(env);
+  const cookies = parseCookies(request);
+  const token = cookies[SESSION_COOKIE];
+  if (token) {
+    const tokenHash = await sha256Hex(token);
+    try { await dbRun(env, 'DELETE FROM auth_sessions WHERE token_hash = ?', tokenHash); } catch (_e) {}
+  }
+  return authJson({ ok: true }, request, env, 200, { 'Set-Cookie': clearSessionCookie(request) });
+}
+
+async function handleAuthMe(request, env) {
+  await requireDb(env);
+  const user = await getAuthUser(request, env);
+  if (!user) return authJson({ ok: true, user: null, totals: null }, request, env, 200);
+  const totals = await readingTotals(env, user.id);
+  return authJson({ ok: true, user, totals }, request, env, 200);
+}
+
+async function handleReadingLogList(request, env) {
+  await requireDb(env);
+  const user = await getAuthUser(request, env);
+  if (!user) throw new ApiError(401, 'auth-required', 'Please log in first.');
+  const rows = await dbAll(
+    env,
+    `SELECT id, kind, book_title, author, page_from, page_to, minutes, score, correct, question_count, points, passed, source_note, details_json, created_at
+       FROM reading_log WHERE user_id = ? ORDER BY created_at DESC LIMIT 200`,
+    user.id
+  );
+  const sessions = rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    bookTitle: row.book_title,
+    author: row.author || '',
+    pageFrom: row.page_from || '',
+    pageTo: row.page_to || '',
+    minutes: Number(row.minutes) || 0,
+    score: Number(row.score) || 0,
+    correct: Number(row.correct) || 0,
+    questionCount: Number(row.question_count) || 0,
+    points: Number(row.points) || 0,
+    passed: !!row.passed,
+    sourceNote: row.source_note || '',
+    details: safeJsonParse(row.details_json),
+    createdAt: row.created_at,
+  }));
+  const totals = await readingTotals(env, user.id);
+  return authJson({ ok: true, user, sessions, totals }, request, env, 200);
+}
+
+function safeJsonParse(text) {
+  try { return JSON.parse(text || '{}'); } catch (_e) { return {}; }
+}
+
+async function handleReadingLogSave(request, env) {
+  await requireDb(env);
+  const user = await getAuthUser(request, env);
+  if (!user) throw new ApiError(401, 'auth-required', 'Please log in to save your reading.');
+  const body = await readJsonBody(request);
+  const entry = normaliseReadingLogInput(body);
+  const before = await readingTotals(env, user.id);
+  await dbRun(
+    env,
+    `INSERT INTO reading_log (id, user_id, kind, book_title, author, page_from, page_to, minutes, score, correct, question_count, points, passed, source_note, details_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+      minutes=excluded.minutes, score=excluded.score, correct=excluded.correct, question_count=excluded.question_count,
+      points=excluded.points, passed=excluded.passed, source_note=excluded.source_note, details_json=excluded.details_json`,
+    entry.id, user.id, entry.kind, entry.bookTitle, entry.author, entry.pageFrom, entry.pageTo, entry.minutes,
+    entry.score, entry.correct, entry.questionCount, entry.points, entry.passed, entry.sourceNote, entry.detailsJson, entry.createdAt
+  );
+  const totals = await readingTotals(env, user.id);
+  const certificateEarnedNow = !before.certificateEarned && totals.certificateEarned;
+  return authJson({ ok: true, saved: true, totals, certificateEarnedNow }, request, env, 200);
+}
 async function handleRequest(request, env) {
   const safeEnv = getEnv(env);
   try {

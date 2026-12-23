@@ -134,6 +134,9 @@
           <svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg>
           <span class="topbar__log-label">Reading log</span>
         </button>
+        <button class="btn btn--stock btn--small topbar__profile" id="top-profile" type="button" aria-label="Open profile">
+          <span id="top-profile-label">Log in</span>
+        </button>
       </div>
     </header>
 
@@ -181,14 +184,15 @@
                 <dd class="num" id="stat-points">0</dd>
               </div>
               <div class="stats__item">
-                <dt>Day streak</dt>
-                <dd class="num" id="stat-streak">0</dd>
+                <dt>Minutes read</dt>
+                <dd class="num" id="stat-minutes">0</dd>
               </div>
               <div class="stats__item">
                 <dt>Books read</dt>
                 <dd class="num" id="stat-books">0</dd>
               </div>
             </dl>
+            <p class="home__progress-note" id="home-progress-note" role="status" aria-live="polite">Log in to save your reading and earn a 60-minute certificate.</p>
             <p class="storage-note" id="storage-note" role="status" hidden>This browser will not remember your points after you close the tab. Ask a grown-up to turn off private browsing.</p>
           </div>
 
@@ -317,6 +321,13 @@
 
             <div class="quiz-stage">
               <h2 class="quiz-prompt" id="quiz-prompt" tabindex="-1"></h2>
+              <div class="quiz-voice">
+                <button class="btn btn--stock btn--small quiz-mic" id="quiz-mic" type="button" aria-pressed="false" aria-label="Answer by voice">
+                  <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
+                  <span id="quiz-mic-label">Answer by voice</span>
+                </button>
+                <p class="quiz-voice__status" id="quiz-voice-status" role="status" aria-live="polite">You can tap an answer or say it out loud.</p>
+              </div>
               <div class="quiz-options" id="quiz-options" role="group" aria-labelledby="quiz-prompt"></div>
               <div class="quiz-feedback" id="quiz-feedback" role="status" aria-live="polite" hidden>
                 <p class="quiz-feedback__title" id="quiz-feedback-title"></p>
@@ -532,6 +543,28 @@
               <p class="done-book"><strong id="done-book-title">Your book</strong><span id="done-pages">Pages 1 to 1</span></p>
               <p class="done-feedback" id="done-feedback"></p>
 
+              <div class="reread-panel" id="reread-panel" hidden>
+                <p class="reread-panel__title">Let’s read it again</p>
+                <p class="reread-panel__text" id="reread-text">Some answers were tricky. Read it once more and then try the questions again.</p>
+                <button class="btn btn--primary" id="read-again-btn" type="button">Read it again</button>
+              </div>
+
+              <div class="minutes-panel" id="minutes-panel">
+                <label class="minutes-panel__label" for="minutes-read">How many minutes did you read?</label>
+                <div class="minutes-panel__row">
+                  <input class="input input--short" id="minutes-read" type="number" min="0" max="600" step="1" inputmode="numeric" value="0" />
+                  <span class="minutes-panel__unit">minutes</span>
+                  <button class="btn btn--stock btn--small" id="save-minutes" type="button">Save minutes</button>
+                </div>
+                <p class="minutes-panel__status" id="minutes-status" role="status" aria-live="polite"></p>
+              </div>
+
+              <div class="certificate-banner" id="certificate-banner" hidden>
+                <p class="certificate-banner__title">Certificate earned!</p>
+                <p class="certificate-banner__text" id="certificate-banner-text">You read 60 minutes.</p>
+                <button class="btn btn--stock btn--small" id="open-certificate" type="button">See my certificate</button>
+              </div>
+
               <div class="points-earned">
                 <p class="points-earned__label">Points earned</p>
                 <p class="points-earned__total"><span class="num" id="done-points">0</span><span class="points-earned__unit">points</span></p>
@@ -567,6 +600,108 @@
       <p class="visually-hidden" id="app-status" role="status" aria-live="polite" aria-atomic="true"></p>
     </main>
   </div>
+
+  <!-- Profile / login -->
+  <dialog class="log-dialog" id="profile-dialog" aria-labelledby="profile-title">
+    <div class="log-dialog__inner">
+      <header class="log-dialog__head">
+        <div>
+          <h2 id="profile-title">My profile</h2>
+          <p class="log-dialog__sub" id="profile-summary">Log in to save your reading.</p>
+        </div>
+        <button class="btn btn--stock btn--icon" id="profile-close" type="button" aria-label="Close profile">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="log-dialog__body profile-body">
+        <div id="profile-signed-in" hidden>
+          <div class="profile-card">
+            <p class="profile-card__hello">Hello, <strong id="profile-name"></strong></p>
+            <p class="profile-card__meta" id="profile-username"></p>
+            <dl class="profile-stats">
+              <div><dt>Minutes read</dt><dd class="num" id="profile-minutes">0</dd></div>
+              <div><dt>Points</dt><dd class="num" id="profile-points">0</dd></div>
+              <div><dt>Books and stories</dt><dd class="num" id="profile-sessions">0</dd></div>
+            </dl>
+            <div class="profile-progress">
+              <div class="profile-progress__head"><span>60-minute goal</span><span id="profile-goal-label">0 / 60 minutes</span></div>
+              <div class="profile-progress__bar" aria-hidden="true"><span id="profile-goal-bar"></span></div>
+            </div>
+            <div class="profile-actions">
+              <button class="btn btn--stock btn--small" id="profile-open-certificate" type="button" hidden>See my certificate</button>
+              <button class="btn btn--quiet btn--small" id="profile-logout" type="button">Log out</button>
+            </div>
+            <p class="profile-status" id="profile-status" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div id="profile-signed-out">
+          <div class="auth-tabs" role="tablist" aria-label="Account">
+            <button class="filter auth-tab is-active" id="auth-tab-login" role="tab" aria-selected="true" aria-controls="auth-login" type="button">Log in</button>
+            <button class="filter auth-tab" id="auth-tab-signup" role="tab" aria-selected="false" aria-controls="auth-signup" type="button">Sign up</button>
+          </div>
+
+          <form class="auth-form" id="auth-login" novalidate>
+            <label class="field" for="login-username">
+              <span class="field__label">Username</span>
+              <input class="input" id="login-username" type="text" autocomplete="username" maxlength="24" />
+            </label>
+            <label class="field" for="login-pin">
+              <span class="field__label">4-digit PIN</span>
+              <input class="input" id="login-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" />
+            </label>
+            <p class="field-error" id="auth-login-error" role="status" aria-live="polite" hidden></p>
+            <button class="btn btn--primary" type="submit">Log in</button>
+          </form>
+
+          <form class="auth-form" id="auth-signup" hidden novalidate>
+            <label class="field" for="signup-name">
+              <span class="field__label">Your name</span>
+              <input class="input" id="signup-name" type="text" autocomplete="name" maxlength="40" placeholder="For example, Milo" />
+            </label>
+            <label class="field" for="signup-username">
+              <span class="field__label">Username</span>
+              <input class="input" id="signup-username" type="text" autocomplete="username" maxlength="24" placeholder="Letters and numbers" />
+            </label>
+            <label class="field" for="signup-pin">
+              <span class="field__label">4 to 6 digit PIN</span>
+              <input class="input" id="signup-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" />
+            </label>
+            <p class="field-error" id="auth-signup-error" role="status" aria-live="polite" hidden></p>
+            <button class="btn btn--primary" type="submit">Make my account</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Certificate -->
+  <dialog class="log-dialog certificate-dialog" id="certificate-dialog" aria-labelledby="certificate-title">
+    <div class="log-dialog__inner certificate-dialog__inner">
+      <header class="log-dialog__head">
+        <div>
+          <h2 id="certificate-title">Reading certificate</h2>
+          <p class="log-dialog__sub">A special award for your reading.</p>
+        </div>
+        <button class="btn btn--stock btn--icon" id="certificate-close" type="button" aria-label="Close certificate">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="log-dialog__body">
+        <div class="certificate" id="certificate-card">
+          <p class="certificate__eyebrow">Reading Buddy Certificate</p>
+          <h3 class="certificate__name" id="certificate-name">Reader</h3>
+          <p class="certificate__message" id="certificate-message">Congratulations, you have read 60 minutes!</p>
+          <p class="certificate__detail" id="certificate-detail"></p>
+          <p class="certificate__date" id="certificate-date"></p>
+        </div>
+      </div>
+      <footer class="log-dialog__foot">
+        <button class="btn btn--stock" id="certificate-close-foot" type="button">Close</button>
+        <button class="btn btn--primary" id="certificate-print" type="button">Print certificate</button>
+      </footer>
+    </div>
+  </dialog>
 
   <!-- Reading log -->
   <dialog class="log-dialog" id="log-dialog" aria-labelledby="log-title">

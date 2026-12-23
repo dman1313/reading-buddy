@@ -13,6 +13,12 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
+[[d1_databases]]
+binding = "DB"
+database_name = "reading-buddy-db"
+database_id = "34f5f229-cb74-4f7f-9166-1f698ea1150a"
+migrations_dir = "migrations"
+
 [vars]
 LLM_MODEL = "openai/gpt-oss-120b"
 # Same-origin app: CORS is locked to the custom domain.

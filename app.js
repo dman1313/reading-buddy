@@ -9,6 +9,13 @@
   const STORY_CREDIT = 5;
   const QUIZ_QUESTION_COUNT = 3;
   const LEVEL_WORD_RANGES = { easy: [80, 155], growing: [140, 270], stretch: [230, 390] };
+  const CERTIFICATE_MINUTES = 60;
+  const REREAD_MAX_CORRECT = 1;
+
+  let currentUser = null;
+  let accountTotals = null;
+  let pendingCertificate = null;
+  let lastDoneSession = null;
 
   const runtimeConfig = window.READING_BUDDY_CONFIG && typeof window.READING_BUDDY_CONFIG === 'object'
     ? window.READING_BUDDY_CONFIG
@@ -138,6 +145,57 @@
     doneDetails: $('done-details'),
     doneDetailsSummary: $('done-details-summary'),
     doneDetailsBody: $('done-details-body'),
+    doneHear: $('hear-again'),
+    readAnother: $('read-another'),
+    readAnotherLabel: $('read-another-label'),
+    doneHome: $('done-home'),
+
+    rereadPanel: $('reread-panel'),
+    rereadText: $('reread-text'),
+    readAgainBtn: $('read-again-btn'),
+    minutesPanel: $('minutes-panel'),
+    minutesRead: $('minutes-read'),
+    saveMinutes: $('save-minutes'),
+    minutesStatus: $('minutes-status'),
+    certificateBanner: $('certificate-banner'),
+    certificateBannerText: $('certificate-banner-text'),
+    openCertificate: $('open-certificate'),
+
+    profileDialog: $('profile-dialog'),
+    profileClose: $('profile-close'),
+    profileSummary: $('profile-summary'),
+    profileSignedIn: $('profile-signed-in'),
+    profileSignedOut: $('profile-signed-out'),
+    profileName: $('profile-name'),
+    profileUsername: $('profile-username'),
+    profileMinutes: $('profile-minutes'),
+    profilePoints: $('profile-points'),
+    profileSessions: $('profile-sessions'),
+    profileGoalLabel: $('profile-goal-label'),
+    profileGoalBar: $('profile-goal-bar'),
+    profileOpenCertificate: $('profile-open-certificate'),
+    profileLogout: $('profile-logout'),
+    profileStatus: $('profile-status'),
+    authTabLogin: $('auth-tab-login'),
+    authTabSignup: $('auth-tab-signup'),
+    authLogin: $('auth-login'),
+    authSignup: $('auth-signup'),
+    loginUsername: $('login-username'),
+    loginPin: $('login-pin'),
+    authLoginError: $('auth-login-error'),
+    signupName: $('signup-name'),
+    signupUsername: $('signup-username'),
+    signupPin: $('signup-pin'),
+    authSignupError: $('auth-signup-error'),
+
+    certificateDialog: $('certificate-dialog'),
+    certificateClose: $('certificate-close'),
+    certificateCloseFoot: $('certificate-close-foot'),
+    certificatePrint: $('certificate-print'),
+    certificateName: $('certificate-name'),
+    certificateMessage: $('certificate-message'),
+    certificateDetail: $('certificate-detail'),
+    certificateDate: $('certificate-date'),
     readAnother: $('read-another'),
     readAnotherLabel: $('read-another-label'),
     doneHome: $('done-home'),
@@ -672,15 +730,19 @@
       points: sessions.reduce((sum, session) => sum + (Number(session.points) || 0), 0),
       books: sessions.length,
       streak: computeStreak(sessions),
+      minutes: sessions.reduce((sum, session) => sum + (Number(session.minutes) || 0), 0),
     };
   }
 
   function updateStats() {
     const all = totals();
-    if (el.pointsChipText) el.pointsChipText.textContent = pointsText(all.points);
-    if (el.statPoints) el.statPoints.textContent = formatNumber(all.points);
-    if (el.statStreak) el.statStreak.textContent = formatNumber(all.streak);
-    if (el.statBooks) el.statBooks.textContent = formatNumber(all.books);
+    const points = (accountTotals && accountTotals.totalPoints) != null ? accountTotals.totalPoints : all.points;
+    const books = (accountTotals && accountTotals.sessionsCount) != null ? accountTotals.sessionsCount : all.books;
+    const minutes = (accountTotals && accountTotals.totalMinutes) != null ? accountTotals.totalMinutes : all.minutes;
+    if (el.pointsChipText) el.pointsChipText.textContent = pointsText(points);
+    if (el.statPoints) el.statPoints.textContent = formatNumber(points);
+    if (el.statMinutes) el.statMinutes.textContent = formatNumber(minutes);
+    if (el.statBooks) el.statBooks.textContent = formatNumber(books);
   }
 
   function formatDate(iso) {
@@ -1563,6 +1625,351 @@
     return data;
   }
 
+  async function apiPost(path, body) {
+    return requestJson(path, { method: 'POST', body: JSON.stringify(body), timeoutMs: 20000 });
+  }
+
+  function friendlyName() {
+    return (currentUser && currentUser.name) ? currentUser.name : 'Reader';
+  }
+
+  function renderAccount() {
+    const signedIn = !!currentUser;
+    if (el.topProfileLabel) el.topProfileLabel.textContent = signedIn ? ('Hi, ' + currentUser.name.split(/\s+/)[0]) : 'Log in';
+    if (el.profileSignedIn) el.profileSignedIn.hidden = !signedIn;
+    if (el.profileSignedOut) el.profileSignedOut.hidden = signedIn;
+    if (el.profileSummary) {
+      el.profileSummary.textContent = signedIn
+        ? 'Your reading is saved to this account.'
+        : 'Log in to save your reading and earn a 60-minute certificate.';
+    }
+    if (signedIn && accountTotals) {
+      if (el.profileName) el.profileName.textContent = currentUser.name;
+      if (el.profileUsername) el.profileUsername.textContent = '@' + currentUser.username;
+      if (el.profileMinutes) el.profileMinutes.textContent = String(accountTotals.totalMinutes || 0);
+      if (el.profilePoints) el.profilePoints.textContent = String(accountTotals.totalPoints || 0);
+      if (el.profileSessions) el.profileSessions.textContent = String(accountTotals.sessionsCount || 0);
+      if (el.profileGoalLabel) el.profileGoalLabel.textContent = Math.min(accountTotals.totalMinutes || 0, CERTIFICATE_MINUTES) + ' / ' + CERTIFICATE_MINUTES + ' minutes';
+      if (el.profileGoalBar) el.profileGoalBar.style.width = Math.min(100, ((accountTotals.totalMinutes || 0) / CERTIFICATE_MINUTES) * 100) + '%';
+      if (el.profileOpenCertificate) el.profileOpenCertificate.hidden = !(accountTotals.certificateEarned);
+    }
+    if (el.homeProgressNote) {
+      if (signedIn && accountTotals) {
+        const mins = accountTotals.totalMinutes || 0;
+        if (accountTotals.certificateEarned) {
+          el.homeProgressNote.textContent = 'You have read ' + mins + ' minutes. Your 60-minute certificate is ready!';
+        } else {
+          el.homeProgressNote.textContent = 'You have read ' + mins + ' minutes. ' + Math.max(0, CERTIFICATE_MINUTES - mins) + ' more minutes until your certificate.';
+        }
+      } else {
+        el.homeProgressNote.textContent = 'Log in to save your reading and earn a 60-minute certificate.';
+      }
+    }
+    updateStats();
+  }
+
+  async function loadAccount() {
+    try {
+      const data = await requestJson('/api/auth/me', { method: 'GET', timeoutMs: 15000 });
+      currentUser = data.user || null;
+      accountTotals = data.totals || null;
+    } catch (_error) {
+      currentUser = null;
+      accountTotals = null;
+    }
+    renderAccount();
+  }
+
+  function openProfileDialog() {
+    if (!el.profileDialog) return;
+    setAuthError(el.authLoginError, '');
+    setAuthError(el.authSignupError, '');
+    if (el.profileStatus) el.profileStatus.textContent = '';
+    el.profileDialog.showModal();
+  }
+
+  function closeProfileDialog() {
+    if (el.profileDialog && el.profileDialog.open) el.profileDialog.close();
+  }
+
+  function showAuthTab(which) {
+    const login = which === 'login';
+    if (el.authTabLogin) { el.authTabLogin.classList.toggle('is-active', login); el.authTabLogin.setAttribute('aria-selected', login ? 'true' : 'false'); }
+    if (el.authTabSignup) { el.authTabSignup.classList.toggle('is-active', !login); el.authTabSignup.setAttribute('aria-selected', !login ? 'true' : 'false'); }
+    if (el.authLogin) el.authLogin.hidden = !login;
+    if (el.authSignup) el.authSignup.hidden = login;
+  }
+
+  function setAuthError(node, message) {
+    if (!node) return;
+    node.textContent = message || '';
+    node.hidden = !message;
+  }
+
+  async function handleSignupSubmit(event) {
+    event.preventDefault();
+    setAuthError(el.authSignupError, '');
+    const name = String(el.signupName.value || '').trim();
+    const username = String(el.signupUsername.value || '').trim();
+    const pin = String(el.signupPin.value || '').trim();
+    if (name.length < 2) return setAuthError(el.authSignupError, 'Please enter your name.');
+    if (username.length < 3) return setAuthError(el.authSignupError, 'Please choose a username (at least 3 characters).');
+    if (!/^\d{4,6}$/.test(pin)) return setAuthError(el.authSignupError, 'Please choose a 4 to 6 digit PIN.');
+    try {
+      const data = await apiPost('/api/auth/signup', { name, username, pin });
+      currentUser = data.user;
+      accountTotals = data.totals;
+      renderAccount();
+      if (el.profileStatus) el.profileStatus.textContent = 'Welcome, ' + currentUser.name + '!';
+      showAuthTab('login');
+      el.authSignup.reset();
+    } catch (error) {
+      setAuthError(el.authSignupError, error.message || 'Could not make your account.');
+    }
+  }
+
+  async function handleLoginSubmit(event) {
+    event.preventDefault();
+    setAuthError(el.authLoginError, '');
+    const username = String(el.loginUsername.value || '').trim();
+    const pin = String(el.loginPin.value || '').trim();
+    if (!username || !pin) return setAuthError(el.authLoginError, 'Enter your username and PIN.');
+    try {
+      const data = await apiPost('/api/auth/login', { username, pin });
+      currentUser = data.user;
+      accountTotals = data.totals;
+      renderAccount();
+      closeProfileDialog();
+      announce('Logged in as ' + currentUser.name + '.');
+    } catch (error) {
+      setAuthError(el.authLoginError, error.message || 'Could not log in.');
+    }
+  }
+
+  async function handleLogout() {
+    try { await apiPost('/api/auth/logout', {}); } catch (_e) {}
+    currentUser = null;
+    accountTotals = null;
+    renderAccount();
+    if (el.profileStatus) el.profileStatus.textContent = 'You are logged out.';
+    announce('Logged out.');
+  }
+
+  function sessionToLogPayload(session, minutes) {
+    return {
+      id: session.id,
+      kind: session.kind,
+      bookTitle: session.book || '',
+      author: session.author || '',
+      pageFrom: session.pageFrom || '',
+      pageTo: session.pageTo || '',
+      minutes: Math.max(0, Math.min(600, Math.round(Number(minutes) || 0))),
+      score: Number(session.score) || 0,
+      correct: Number(session.correct) || 0,
+      questionCount: Array.isArray(session.questions) ? session.questions.length : 0,
+      points: Number(session.points) || 0,
+      passed: !(session.kind !== 'retell' && Number(session.correct) <= REREAD_MAX_CORRECT),
+      sourceNote: session.sourceNote || '',
+      questions: session.questions || [],
+      bonus: session.bonus || 0,
+      pages: session.pages || 0,
+      breakdown: session.breakdown || null,
+      createdAt: session.createdAt || new Date().toISOString(),
+    };
+  }
+
+  async function saveReadingToServer(session, minutes) {
+    if (!currentUser) return null;
+    try {
+      const data = await apiPost('/api/reading/log', sessionToLogPayload(session, minutes));
+      if (data && data.totals) accountTotals = data.totals;
+      renderAccount();
+      return data;
+    } catch (error) {
+      return { error: error.message || 'Could not save right now.' };
+    }
+  }
+
+  function openCertificate() {
+    if (!el.certificateDialog) return;
+    const name = friendlyName();
+    const minutes = (accountTotals && accountTotals.totalMinutes) || 0;
+    if (el.certificateName) el.certificateName.textContent = name;
+    if (el.certificateMessage) el.certificateMessage.textContent = 'Congratulations, ' + name + '! You have read 60 minutes.';
+    if (el.certificateDetail) el.certificateDetail.textContent = 'You have read ' + minutes + ' minutes with Reading Buddy.';
+    if (el.certificateDate) el.certificateDate.textContent = 'Awarded on ' + new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    el.certificateDialog.showModal();
+  }
+
+
+  let quizRecognition = null;
+  let quizVoiceListening = false;
+
+  function normalizeSpeech(text) {
+    return String(text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function matchSpokenAnswer(transcript, options) {
+    const t = normalizeSpeech(transcript);
+    if (!t) return -1;
+    const numberWords = { one: 0, two: 1, three: 2, four: 3, 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 };
+    for (const [word, idx] of Object.entries(numberWords)) {
+      if (idx < options.length) {
+        const patterns = [word, 'option ' + word, 'answer ' + word, 'choice ' + word, 'letter ' + word];
+        if (patterns.some((p) => t === p || t.startsWith(p + ' ') || t.endsWith(' ' + p))) return idx;
+      }
+    }
+    let best = -1;
+    let bestScore = 0;
+    options.forEach((option, idx) => {
+      const o = normalizeSpeech(option);
+      if (!o) return;
+      if (t === o) { best = idx; bestScore = 999; return; }
+      if (t.includes(o) || o.includes(t)) {
+        const score = Math.min(t.length, o.length);
+        if (score > bestScore) { bestScore = score; best = idx; }
+      } else {
+        const words = o.split(' ').filter((w) => w.length > 2);
+        const hits = words.filter((w) => t.includes(w)).length;
+        if (hits > bestScore) { bestScore = hits; best = idx; }
+      }
+    });
+    return bestScore > 0 ? best : -1;
+  }
+
+  function setQuizVoiceUi(listening, message) {
+    quizVoiceListening = listening;
+    if (el.quizMic) {
+      el.quizMic.setAttribute('aria-pressed', listening ? 'true' : 'false');
+      el.quizMic.classList.toggle('is-listening', listening);
+    }
+    if (el.quizMicLabel) el.quizMicLabel.textContent = listening ? 'Listening...' : 'Answer by voice';
+    if (el.quizVoiceStatus) el.quizVoiceStatus.textContent = message || (listening ? 'Say the answer, or say A, B, or C.' : 'You can tap an answer or say it out loud.');
+  }
+
+  function stopQuizVoice() {
+    if (quizRecognition) {
+      try { quizRecognition.onresult = null; quizRecognition.onerror = null; quizRecognition.onend = null; quizRecognition.stop(); } catch (_e) {}
+      quizRecognition = null;
+    }
+    setQuizVoiceUi(false);
+  }
+
+  function toggleQuizVoice() {
+    if (quizVoiceListening) { stopQuizVoice(); return; }
+    if (!activeQuiz) return;
+    const q = activeQuiz.questions[activeQuiz.index];
+    if (!q || quizAnswers[activeQuiz.index] !== null) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      setQuizVoiceUi(false, 'Voice answers are not available on this browser. You can tap an answer.');
+      return;
+    }
+    stopListening();
+    stopQuizVoice();
+    const rec = new SR();
+    quizRecognition = rec;
+    rec.lang = 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 3;
+    setQuizVoiceUi(true, 'Listening... say the answer, or say A, B, or C.');
+    rec.onresult = (event) => {
+      const alts = [];
+      for (let i = 0; i < event.results.length; i += 1) {
+        for (let j = 0; j < event.results[i].length; j += 1) alts.push(event.results[i][j].transcript);
+      }
+      const transcript = alts[0] || '';
+      const options = q.options || [];
+      let idx = -1;
+      for (const alt of alts) { idx = matchSpokenAnswer(alt, options); if (idx >= 0) break; }
+      stopQuizVoice();
+      if (idx >= 0) {
+        setQuizVoiceUi(false, 'Heard "' + transcript + '".');
+        chooseQuizAnswer(idx);
+      } else {
+        setQuizVoiceUi(false, 'I heard "' + transcript + '". Tap an answer or try again.');
+      }
+    };
+    rec.onerror = () => { stopQuizVoice(); setQuizVoiceUi(false, 'I did not catch that. Tap an answer or try again.'); };
+    rec.onend = () => { if (quizRecognition === rec) { quizRecognition = null; setQuizVoiceUi(false); } };
+    try { rec.start(); } catch (_e) { stopQuizVoice(); setQuizVoiceUi(false, 'Could not start voice answer. Tap an answer instead.'); }
+  }
+
+  async function autoSaveDoneSession(session) {
+    if (!session || !currentUser || session._saved) return;
+    const minutes = Math.max(0, Math.min(600, Math.round(Number(el.minutesRead && el.minutesRead.value) || Number(session.minutesSuggested) || 0)));
+    if (el.minutesStatus) el.minutesStatus.textContent = 'Saving your reading...';
+    const result = await saveReadingToServer(session, minutes);
+    if (result && !result.error) {
+      session._saved = true;
+      session.minutes = minutes;
+      saveState();
+      if (el.minutesStatus) el.minutesStatus.textContent = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
+      if (result.certificateEarnedNow) {
+        if (el.certificateBanner) {
+          el.certificateBanner.hidden = false;
+          if (el.certificateBannerText) el.certificateBannerText.textContent = 'Congratulations, ' + friendlyName() + '! You have read 60 minutes.';
+        }
+        openCertificate();
+      }
+    } else if (result && result.error) {
+      if (el.minutesStatus) el.minutesStatus.textContent = 'Could not save right now. You can tap Save minutes to try again.';
+    }
+  }
+
+  async function saveMinutesForCurrentSession() {
+    if (!lastDoneSession) return;
+    if (!currentUser) {
+      openProfileDialog();
+      if (el.minutesStatus) el.minutesStatus.textContent = 'Log in first, then save your minutes.';
+      return;
+    }
+    const minutes = Math.max(0, Math.min(600, Math.round(Number(el.minutesRead && el.minutesRead.value) || 0)));
+    if (el.saveMinutes) el.saveMinutes.disabled = true;
+    if (el.minutesStatus) el.minutesStatus.textContent = 'Saving...';
+    const result = await saveReadingToServer(lastDoneSession, minutes);
+    if (el.saveMinutes) el.saveMinutes.disabled = false;
+    if (result && result.error) {
+      if (el.minutesStatus) el.minutesStatus.textContent = result.error;
+      return;
+    }
+    lastDoneSession.minutes = minutes;
+    saveState();
+    updateStats();
+    if (el.minutesStatus) {
+      el.minutesStatus.textContent = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
+    }
+    if (result && result.certificateEarnedNow) {
+      if (el.certificateBanner) {
+        el.certificateBanner.hidden = false;
+        if (el.certificateBannerText) el.certificateBannerText.textContent = 'Congratulations, ' + friendlyName() + '! You have read 60 minutes.';
+      }
+      openCertificate();
+    } else {
+      renderDone(lastDoneSession);
+    }
+  }
+
+  function readAgainFromDone() {
+    if (!lastDoneSession) { showScreen('home', { historyMode: 'push' }); return; }
+    if (lastDoneSession.kind === 'story') {
+      const story = storyById.get(lastDoneSession.storyId) || activePassage && activePassage.story;
+      if (story) { openStory(story.id); return; }
+      showScreen('library', { historyMode: 'push' });
+      return;
+    }
+    // book
+    startOwnBookFlow(lastDoneSession.book || '', lastDoneSession.author || '', lastDoneSession.pageFrom || '', lastDoneSession.pageTo || '');
+  }
+
+  function startOwnBookFlow(book, author, from, to) {
+    el.bookName.value = book || '';
+    el.bookAuthor.value = author || '';
+    el.pageFrom.value = from || '';
+    el.pageTo.value = to || '';
+    try { validateBookForm(); } catch (_e) {}
+    showScreen('book', { historyMode: 'push' });
+  }
   /* ------------------------------------------------------------------ */
   /*  Seed book matching                                                 */
   /* ------------------------------------------------------------------ */
@@ -1660,13 +2067,16 @@
 
   function startQuizFromStory(story) {
     stopSpeaking();
+    activePassage = { story };
     activeQuiz = {
       kind: 'story',
+      storyId: story.id || '',
       book: story.title,
       level: story.level,
       levelLabel: story.levelLabel,
       topic: story.topic,
       wordCount: story.wordCount,
+      minutesSuggested: story.minutes || Math.max(1, Math.round((Number(story.wordCount) || 120) / 130)),
       credit: STORY_CREDIT,
       sourceNote: story.sourceNote || '',
       sources: [],
@@ -1686,6 +2096,7 @@
       pageFrom: input.from,
       pageTo: input.to,
       pages,
+      minutesSuggested: Math.max(1, Math.round(pages * 1.5)),
       credit: pages,
       sourceNote: extras.sourceNote || '',
       sources: sanitizeSources(extras.sources),
@@ -1744,6 +2155,7 @@
   }
 
   function renderQuizQuestion(shouldFocus) {
+    stopQuizVoice();
     if (!activeQuiz) return;
     const question = activeQuiz.questions[quizIndex];
     if (!question) return;
@@ -1782,7 +2194,10 @@
       el.quizFeedback.hidden = true;
       el.quizFeedback.classList.remove('is-correct', 'is-wrong');
       el.quizNext.hidden = true;
+      if (el.quizMic) { el.quizMic.disabled = false; el.quizMic.hidden = false; }
+      if (el.quizVoiceStatus) el.quizVoiceStatus.textContent = 'You can tap an answer or say it out loud.';
     } else {
+      stopQuizVoice();
       const right = chosen === question.answer;
       el.quizFeedback.hidden = false;
       el.quizFeedback.classList.toggle('is-correct', right);
@@ -1793,6 +2208,8 @@
         : 'The answer is “' + question.options[question.answer] + '”. ' + question.hint;
       el.quizNext.hidden = false;
       el.quizNextLabel.textContent = quizIndex === total - 1 ? 'See my score' : 'Next question';
+      if (el.quizMic) { el.quizMic.disabled = true; el.quizMic.hidden = true; }
+      if (el.quizVoiceStatus) el.quizVoiceStatus.textContent = '';
     }
 
     if (shouldFocus) {
@@ -1852,11 +2269,13 @@
     let session;
     if (activeQuiz.kind === 'story') {
       session = Object.assign(base, {
+        storyId: activeQuiz.storyId || '',
         level: activeQuiz.level,
         levelLabel: activeQuiz.levelLabel || levelLabel(activeQuiz.level),
         topic: activeQuiz.topic || 'surprise',
         wordCount: activeQuiz.wordCount || 0,
         pages: 0,
+        minutesSuggested: activeQuiz.minutesSuggested || (activeQuiz.wordCount ? Math.max(1, Math.round(activeQuiz.wordCount / 130)) : 2),
       });
     } else {
       session = Object.assign(base, {
@@ -1864,21 +2283,25 @@
         pageFrom: activeQuiz.pageFrom,
         pageTo: activeQuiz.pageTo,
         pages: activeQuiz.pages,
+        minutesSuggested: Math.max(1, Math.round((Number(activeQuiz.pages) || 1) * 1.5)),
       });
     }
 
     sessions.push(session);
     persistState();
     lastResult = session;
+    lastDoneSession = session;
     activeQuiz = null;
     draft = emptyDraft();
     saveDraft();
     resetQuizState();
     updateStats();
-    showScreen('done', { historyMode: 'replace', celebrate: true });
+    const passed = Number(session.correct) > REREAD_MAX_CORRECT;
+    showScreen('done', { historyMode: 'replace', celebrate: passed });
   }
 
   function advanceQuiz() {
+    stopQuizVoice();
     if (!activeQuiz) return;
     if (quizIndex < activeQuiz.questions.length - 1) {
       quizIndex += 1;
@@ -2158,6 +2581,35 @@
       el.doneDetailsBody.appendChild(makeNode('p', 'retell-text', session.transcript));
       el.readAnotherLabel.textContent = 'Read another book';
     }
+
+    const needsReread = quiz && Number(session.correct) <= REREAD_MAX_CORRECT;
+    if (el.rereadPanel) el.rereadPanel.hidden = !needsReread;
+    if (needsReread) {
+      if (el.doneTitle) el.doneTitle.textContent = 'Nice try!';
+      if (el.rereadText) el.rereadText.textContent = 'Some answers were tricky. Read it once more and then try the questions again.';
+      if (el.doneFeedback) el.doneFeedback.textContent = 'You got ' + session.correct + ' out of ' + QUIZ_QUESTION_COUNT + ' right. Read it again and give it another try.';
+    }
+    if (el.readAnother) el.readAnother.hidden = needsReread;
+
+    // Minutes
+    if (el.minutesPanel) {
+      el.minutesPanel.hidden = false;
+      const suggested = session.kind === 'story' ? (Number(session.minutesSuggested) || 1) : Math.max(1, Math.round((Number(session.pages) || 1) * 1.5));
+      if (el.minutesRead && (!el.minutesRead.value || el.minutesRead.value === '0')) el.minutesRead.value = String(Math.max(0, suggested));
+      if (el.minutesStatus) {
+        el.minutesStatus.textContent = currentUser ? 'Save your minutes to track your 60-minute certificate.' : 'Log in to save your minutes and earn a certificate.';
+      }
+    }
+
+    // Certificate
+    if (el.certificateBanner) {
+      const earned = !!(accountTotals && accountTotals.certificateEarned);
+      el.certificateBanner.hidden = !earned;
+      if (earned && el.certificateBannerText) {
+        el.certificateBannerText.textContent = 'Congratulations, ' + friendlyName() + '! You have read 60 minutes.';
+      }
+    }
+
     if (el.doneDetails) el.doneDetails.open = false;
   }
 
@@ -2232,6 +2684,7 @@
         id: makeId(),
         createdAt: new Date().toISOString(),
         kind: 'retell',
+        minutesSuggested: Math.max(1, Math.round((Number(result.pages) || 1) * 1.5)),
       },
       result
     );
@@ -2239,6 +2692,7 @@
     sessions.push(session);
     persistState();
     lastResult = session;
+    lastDoneSession = session;
     draft = emptyDraft();
     saveDraft();
     updateStats();
@@ -2434,6 +2888,7 @@
 
     if (screen !== 'tell') stopListening();
     stopSpeaking();
+    stopQuizVoice();
     if (screen !== 'lookup') stopLookupProgress();
     if (screen !== 'lookup' && lookupBusy) {
       lookupToken += 1;
@@ -2508,6 +2963,7 @@
       configureSteps(screen);
       if (opts.focus !== false) window.setTimeout(() => focusHeading('done'), 0);
       if (celebrate) startCelebration(lastResult);
+      autoSaveDoneSession(lastResult);
     }
   }
 
@@ -2616,6 +3072,22 @@
     el.ownBook.addEventListener('click', beginNewBook);
     el.topLog.addEventListener('click', openLog);
     el.homeLog.addEventListener('click', openLog);
+
+    if (el.topProfile) el.topProfile.addEventListener('click', openProfileDialog);
+    if (el.profileClose) el.profileClose.addEventListener('click', closeProfileDialog);
+    if (el.authTabLogin) el.authTabLogin.addEventListener('click', () => showAuthTab('login'));
+    if (el.authTabSignup) el.authTabSignup.addEventListener('click', () => showAuthTab('signup'));
+    if (el.authLogin) el.authLogin.addEventListener('submit', handleLoginSubmit);
+    if (el.authSignup) el.authSignup.addEventListener('submit', handleSignupSubmit);
+    if (el.profileLogout) el.profileLogout.addEventListener('click', handleLogout);
+    if (el.profileOpenCertificate) el.profileOpenCertificate.addEventListener('click', () => { closeProfileDialog(); openCertificate(); });
+    if (el.openCertificate) el.openCertificate.addEventListener('click', openCertificate);
+    if (el.certificateClose) el.certificateClose.addEventListener('click', () => el.certificateDialog.close());
+    if (el.certificateCloseFoot) el.certificateCloseFoot.addEventListener('click', () => el.certificateDialog.close());
+    if (el.certificatePrint) el.certificatePrint.addEventListener('click', () => window.print());
+    if (el.saveMinutes) el.saveMinutes.addEventListener('click', saveMinutesForCurrentSession);
+    if (el.readAgainBtn) el.readAgainBtn.addEventListener('click', readAgainFromDone);
+    if (el.quizMic) el.quizMic.addEventListener('click', toggleQuizVoice);
 
     // Library
     el.libraryHome.addEventListener('click', () => {
@@ -2857,8 +3329,10 @@
     }
 
     bindEvents();
+    renderAccount();
     updateStats();
     loadContent();
+    loadAccount();
     handleLocation(false);
     registerServiceWorker();
   }

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { DatabaseSync } from 'node:sqlite';
 import { handleRequest, parseDuckResults, parseBraveResults } from './worker.js';
 
 const execFileAsync = promisify(execFile);
@@ -101,12 +102,78 @@ async function curlSearch(query) {
   return parseBraveResults(brave.stdout);
 }
 
+function createD1Shim(file) {
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec(`CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL,
+    pin_salt TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS auth_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token_hash);
+  CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+  CREATE TABLE IF NOT EXISTS reading_log (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    book_title TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    page_from TEXT NOT NULL DEFAULT '',
+    page_to TEXT NOT NULL DEFAULT '',
+    minutes INTEGER NOT NULL DEFAULT 0,
+    score INTEGER NOT NULL DEFAULT 0,
+    correct INTEGER NOT NULL DEFAULT 0,
+    question_count INTEGER NOT NULL DEFAULT 0,
+    points INTEGER NOT NULL DEFAULT 0,
+    passed INTEGER NOT NULL DEFAULT 1,
+    source_note TEXT NOT NULL DEFAULT '',
+    details_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_reading_log_user_created ON reading_log(user_id, created_at DESC);`);
+
+  const prepare = (sql) => {
+    const stmt = db.prepare(sql);
+    const runBound = (args) => stmt.run(...args);
+    const getBound = (args) => stmt.get(...args) || null;
+    const allBound = (args) => ({ results: stmt.all(...args) });
+    return {
+      bind(...args) {
+        return {
+          run: async () => runBound(args),
+          first: async () => getBound(args),
+          all: async () => allBound(args),
+        };
+      },
+      run: async () => runBound([]),
+      first: async () => getBound([]),
+      all: async () => allBound([]),
+    };
+  };
+
+  return { prepare };
+}
+
 const devVars = await loadDevVars();
+const dbFile = process.env.READING_BUDDY_DB || path.join(BACKEND_DIR, '.local-db.sqlite');
 const workerEnv = {
   ...process.env,
   ...devVars,
   DISABLE_RATE_LIMIT: process.env.DISABLE_RATE_LIMIT || '1',
   SEARCH_FN: process.env.READING_BUDDY_NO_LOCAL_SEARCH === '1' ? undefined : curlSearch,
+  DB: createD1Shim(dbFile),
 };
 
 function safeStaticPath(urlPath) {
