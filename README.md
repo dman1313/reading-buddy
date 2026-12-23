@@ -91,6 +91,8 @@ npm run deploy
 
 The repository’s `wrangler.toml` is already configured for the custom domain `reading.humangood.ai` on the same Cloudflare account, with `ALLOWED_ORIGINS` locked to that HTTPS origin. To use another domain, replace the `routes` entry and `ALLOWED_ORIGINS`, then deploy again. The Worker stays available on its `workers.dev` address too.
 
+The production Worker has `GROQ_API_KEY` and `BRAVE_SEARCH_API_KEY` set as secrets. With Brave configured, `/api/questions` still refuses to invent page events: if the search results do not tie events to the exact edition and pages requested, Buddy returns `found:false` with `not-verified` and the app offers the retell path.
+
 ### Separate hosting
 
 `config.js` can point the frontend at a separately hosted API (`apiBase: 'https://reading-buddy.example.workers.dev'`). In that setup set `ALLOWED_ORIGINS` on the Worker to the frontend origin. Never add secrets to `config.js`; it is public.
