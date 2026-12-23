@@ -2,6 +2,8 @@
 
 An iPad-friendly reading companion and installable PWA. A child can read a story on Buddy’s shelf, read their own real book, answer three questions, get a score out of 10 and collect points. Telling Buddy about a real book in their own words is still there as a second path.
 
+**Live:** https://reading.humangood.ai (also https://reading-buddy.dwayneprimeau.workers.dev).
+
 Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` genre, app-screen scope). No accounts, no ads, no child analytics. Progress lives in the browser.
 
 ## What is in the app
@@ -87,15 +89,7 @@ npm run deploy
 
 `npm run deploy` validates content, builds `dist/` and runs `wrangler deploy`. The first deploy prints the `https://reading-buddy.<subdomain>.workers.dev` URL. HTTPS is provided automatically, which Safari needs for the microphone.
 
-To use your own domain (for example `reading.your-domain.com`, active on the same Cloudflare account), add to `wrangler.toml`:
-
-```toml
-routes = [
-  { pattern = "reading.your-domain.com", custom_domain = true },
-]
-```
-
-and deploy again. Then optionally set `ALLOWED_ORIGINS = "https://reading.your-domain.com"` under `[vars]`, because the app calls its own origin.
+The repository’s `wrangler.toml` is already configured for the custom domain `reading.humangood.ai` on the same Cloudflare account, with `ALLOWED_ORIGINS` locked to that HTTPS origin. To use another domain, replace the `routes` entry and `ALLOWED_ORIGINS`, then deploy again. The Worker stays available on its `workers.dev` address too.
 
 ### Separate hosting
 

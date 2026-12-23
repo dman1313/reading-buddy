@@ -1,10 +1,14 @@
 /* Reading Buddy offline shell. Bump CACHE_VERSION whenever a shipped file changes. */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = 'reading-buddy-' + CACHE_VERSION;
 
+// Cloudflare Workers Static Assets redirects /index.html to /, so cache and
+// serve the document as './' instead. A cached redirect cannot answer a
+// navigation request and would break offline reloads.
+const APP_DOCUMENT = './';
+
 const APP_SHELL = [
-  './',
-  './index.html',
+  APP_DOCUMENT,
   './styles.css',
   './tokens.css',
   './base.css',
@@ -62,9 +66,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches
         .open(CACHE_NAME)
-        .then((cache) => cache.match('./index.html'))
+        .then((cache) => cache.match(APP_DOCUMENT))
         .then((cached) => cached || fetch(request))
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(APP_DOCUMENT))
     );
     return;
   }

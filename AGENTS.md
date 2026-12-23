@@ -52,7 +52,8 @@ Before shipping a UI change:
 
 ## Deployment notes
 
-- Production is one Cloudflare Worker with Static Assets: `wrangler.toml` has `main = "backend/worker.js"`, `[assets] directory = "./dist"`, and `run_worker_first = ["/api/*"]`.
+- Production is one Cloudflare Worker with Static Assets: `wrangler.toml` has `main = "backend/worker.js"`, `[assets] directory = "./dist"`, `run_worker_first = ["/api/*"]`, and the custom domain `reading.humangood.ai`. The Worker also answers on its `workers.dev` address.
+- Cloudflare redirects `/index.html` to `/`. Never cache or serve `index.html` from the service worker: `APP_DOCUMENT = './'` is the cached shell document, otherwise offline reloads fail with a redirected response.
 - Required secret: `GROQ_API_KEY`. Optional: `BRAVE_SEARCH_API_KEY` or `TAVILY_API_KEY` for dependable cloud web lookup.
 - When a custom domain is attached, update `ALLOWED_ORIGINS` to that HTTPS origin and redeploy.
 - After deploying, bump `CACHE_VERSION` in `sw.js` for every static change so installed PWAs pick up the new shell.
