@@ -1,0 +1,17 @@
+{
+  "name": "reading-buddy",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An iPad-friendly reading companion: read a story, answer Buddy's questions, or bring your own book.",
+  "scripts": {
+    "start": "node backend/server.mjs",
+    "validate:content": "node scripts/validate-content.mjs",
+    "test:api": "node scripts/test-api.mjs",
+    "test": "npm run validate:content && npm run test:api",
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "deploy": "npm run validate:content && npm run build:cloudflare && npx --yes wrangler deploy",
+    "cf:whoami": "npx --yes wrangler whoami",
+    "preview:cloudflare": "npm run build:cloudflare && npx --yes wrangler dev"
+  }
+}

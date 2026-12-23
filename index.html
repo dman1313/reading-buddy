@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Reading Buddy | Read, answer, and collect points</title>
+  <meta name="description" content="Reading Buddy is a calm iPad reading companion. Read a story here or bring your own book, answer Buddy's questions, tell Buddy what happened, and collect your score and points.">
+  <meta name="theme-color" content="#f6d21a">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Reading Buddy">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="./assets/fonts/chillax-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/chillax-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to the reading screen</a>
+
+  <!-- Buddy and the app's small icon set live here once and are reused with <use>. -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="buddy-art" viewBox="-50 0 360 330">
+        <!-- feet -->
+        <rect x="52" y="262" width="46" height="26" rx="13" fill="var(--color-ink)"/>
+        <rect x="122" y="262" width="46" height="26" rx="13" fill="var(--color-ink)"/>
+        <!-- resting arm -->
+        <path d="M18 184 Q-12 188 -22 208" fill="none" stroke="var(--color-ink)" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="-27" cy="216" r="12" fill="var(--color-accent)" stroke="var(--color-ink)" stroke-width="7"/>
+        <!-- waving arm -->
+        <path d="M196 174 Q232 168 244 130" fill="none" stroke="var(--color-ink)" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="249" cy="119" r="13" fill="var(--color-accent)" stroke="var(--color-ink)" stroke-width="7"/>
+        <!-- bookmark ribbon -->
+        <path d="M150 62 V16 L168 33 L186 16 V62 Z" fill="var(--color-accent-3)"/>
+        <!-- page block peeking out -->
+        <rect x="22" y="48" width="192" height="232" rx="30" fill="var(--color-card)"/>
+        <path d="M180 86 H206 M180 102 H198" fill="none" stroke="var(--color-rule)" stroke-width="4" stroke-linecap="round"/>
+        <!-- book cover -->
+        <rect x="10" y="38" width="190" height="238" rx="32" fill="var(--color-accent)"/>
+        <!-- blue spine -->
+        <path d="M54 38 H42 A32 32 0 0 0 10 70 V244 A32 32 0 0 0 42 276 H54 Z" fill="var(--color-accent-2)"/>
+        <path d="M44 58 V256" fill="none" stroke="var(--color-paper)" stroke-opacity="0.3" stroke-width="3" stroke-linecap="round"/>
+        <!-- face -->
+        <circle cx="86" cy="160" r="12" fill="var(--color-accent-3)" fill-opacity="0.55"/>
+        <circle cx="170" cy="160" r="12" fill="var(--color-accent-3)" fill-opacity="0.55"/>
+        <circle cx="106" cy="132" r="9.5" fill="var(--color-ink)"/>
+        <circle cx="152" cy="132" r="9.5" fill="var(--color-ink)"/>
+        <circle cx="103" cy="129" r="2.6" fill="var(--color-fringe)"/>
+        <circle cx="149" cy="129" r="2.6" fill="var(--color-fringe)"/>
+        <path d="M114 159 Q129 177 144 159" fill="none" stroke="var(--color-ink)" stroke-width="7" stroke-linecap="round"/>
+      </symbol>
+
+      <symbol id="buddy-face-art" viewBox="0 0 120 120">
+        <rect x="4" y="4" width="112" height="112" rx="32" fill="var(--color-accent)"/>
+        <path d="M42 4 H36 A32 32 0 0 0 4 36 V84 A32 32 0 0 0 36 116 H42 Z" fill="var(--color-accent-2)"/>
+        <circle cx="64" cy="54" r="6.5" fill="var(--color-ink)"/>
+        <circle cx="94" cy="54" r="6.5" fill="var(--color-ink)"/>
+        <circle cx="62" cy="52" r="1.8" fill="var(--color-fringe)"/>
+        <circle cx="92" cy="52" r="1.8" fill="var(--color-fringe)"/>
+        <path d="M65 76 Q79 91 93 76" fill="none" stroke="var(--color-ink)" stroke-width="6" stroke-linecap="round"/>
+      </symbol>
+
+      <symbol id="i-book-open" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 6.5C9.5 5 6.5 4.6 3.5 5v13c3-.4 6 0 8.5 1.5 2.5-1.5 5.5-1.9 8.5-1.5V5c-3-.4-6 0-8.5 1.5z"/>
+          <path d="M12 6.5v13"/>
+        </g>
+      </symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24">
+        <path d="M6.5 4h11v16l-5.5-3.8L6.5 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="3" width="6" height="11" rx="3"/>
+          <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>
+        </g>
+      </symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24">
+        <rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>
+          <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/>
+        </g>
+      </symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24">
+        <path d="M12 2.5l2.3 6.8 6.8 2.3-6.8 2.3L12 20.7l-2.3-6.8L2.9 11.6l6.8-2.3z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="10.5" cy="10.5" r="6"/>
+          <path d="M15.2 15.2L20 20"/>
+        </g>
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 8.5V4.5h-4M19 4.5l-3.1 3.1a7 7 0 1 0 1.8 6.7"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="scene" aria-hidden="true">
+    <div class="scene__hill scene__hill--back"></div>
+    <div class="scene__hill scene__hill--front"></div>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#home" id="brand-home" aria-label="Reading Buddy home">
+        <svg class="brand__mark" viewBox="0 0 120 120" aria-hidden="true"><use href="#buddy-face-art"/></svg>
+        <span class="brand__name">Reading Buddy</span>
+      </a>
+      <div class="topbar__actions">
+        <p class="points-chip" role="status" aria-live="polite" aria-atomic="true" aria-label="Your points">
+          <svg class="icon icon--spark" aria-hidden="true"><use href="#i-spark"/></svg>
+          <span id="points-chip-text">0 points</span>
+        </p>
+        <button class="btn btn--stock btn--small topbar__log" id="top-log" type="button" aria-label="Open my reading log">
+          <svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg>
+          <span class="topbar__log-label">Reading log</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <ol class="steps" id="steps" aria-label="Reading steps" hidden>
+        <li class="step">
+          <span class="step__mark" aria-hidden="true">1</span>
+          <span class="step__name" id="step-1-name">Book</span>
+        </li>
+        <li class="step">
+          <span class="step__mark" aria-hidden="true">2</span>
+          <span class="step__name" id="step-2-name">Tell Buddy</span>
+        </li>
+        <li class="step">
+          <span class="step__mark" aria-hidden="true">3</span>
+          <span class="step__name" id="step-3-name">Well done</span>
+        </li>
+      </ol>
+
+      <!-- Home -->
+      <section class="screen screen--home" id="screen-home" aria-labelledby="home-title">
+        <div class="home">
+          <div class="home__copy">
+            <h1 id="home-title" tabindex="-1">What are you reading today?</h1>
+            <p class="home__lede">Read a story here, or bring your own book. Answer Buddy’s questions and collect points.</p>
+            <div class="home__actions">
+              <button class="btn btn--primary btn--hero" id="start-reading" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-book-open"/></svg>
+                Read something here
+              </button>
+              <button class="btn btn--stock btn--hero-own" id="own-book" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg>
+                I read my own book
+              </button>
+            </div>
+            <div class="home__quiet">
+              <button class="btn btn--quiet btn--small" id="home-log" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg>
+                My reading log
+              </button>
+            </div>
+            <dl class="stats" aria-label="Your reading totals">
+              <div class="stats__item">
+                <dt>Points</dt>
+                <dd class="num" id="stat-points">0</dd>
+              </div>
+              <div class="stats__item">
+                <dt>Day streak</dt>
+                <dd class="num" id="stat-streak">0</dd>
+              </div>
+              <div class="stats__item">
+                <dt>Books read</dt>
+                <dd class="num" id="stat-books">0</dd>
+              </div>
+            </dl>
+            <p class="storage-note" id="storage-note" role="status" hidden>This browser will not remember your points after you close the tab. Ask a grown-up to turn off private browsing.</p>
+          </div>
+
+          <div class="home__buddy">
+            <div class="buddy-stage" role="img" aria-label="Buddy, a smiling yellow book with a blue spine, waves and says: Well done!">
+              <span class="buddy-stage__sheet buddy-stage__sheet--blue" aria-hidden="true"></span>
+              <span class="buddy-stage__sheet buddy-stage__sheet--pear" aria-hidden="true"></span>
+              <div class="buddy-bubble">
+                <span class="buddy-bubble__who">Buddy says</span>
+                <strong class="buddy-bubble__call">“Well done!”</strong>
+              </div>
+              <svg class="buddy buddy--home" viewBox="-50 0 360 330" aria-hidden="true"><use href="#buddy-art"/></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Story library -->
+      <section class="screen screen--wide" id="screen-library" aria-labelledby="library-title" hidden>
+        <div class="wide">
+          <header class="page-head">
+            <div class="page-head__copy">
+              <h1 id="library-title" tabindex="-1">Pick something to read</h1>
+              <p class="lede">Choose a story from Buddy’s shelf, or ask for a brand-new one.</p>
+            </div>
+            <button class="btn btn--stock btn--small" id="library-home" type="button">Back to home</button>
+          </header>
+
+          <div class="library-layout">
+            <section class="shelf" aria-labelledby="shelf-heading">
+              <div class="shelf__bar">
+                <h2 id="shelf-heading">Buddy’s story shelf</h2>
+                <div class="filters" id="level-filters" role="group" aria-label="Show stories by reading level">
+                  <button class="filter is-active" type="button" data-level="all" aria-pressed="true">All</button>
+                  <button class="filter" type="button" data-level="easy" aria-pressed="false">Easy</button>
+                  <button class="filter" type="button" data-level="growing" aria-pressed="false">Just right</button>
+                  <button class="filter" type="button" data-level="stretch" aria-pressed="false">Stretch</button>
+                </div>
+              </div>
+              <div class="shelf__messages">
+                <p class="shelf__status" id="library-status" role="status" aria-live="polite">Loading stories…</p>
+                <button class="btn btn--stock btn--small" id="library-retry" type="button" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+                  Try loading again
+                </button>
+              </div>
+              <ul class="story-list" id="story-list" aria-label="Stories on Buddy’s shelf"></ul>
+            </section>
+
+            <aside class="new-story-card" aria-labelledby="new-story-heading">
+              <h2 id="new-story-heading">Ask Buddy for a new story</h2>
+              <p class="new-story-card__copy">Pick a level and a topic. Buddy will write a brand-new story with three questions.</p>
+              <form id="new-story-form" novalidate>
+                <div class="field">
+                  <label for="new-story-level">Reading level</label>
+                  <select class="input select" id="new-story-level" name="level">
+                    <option value="easy">Easy</option>
+                    <option value="growing" selected>Just right</option>
+                    <option value="stretch">Stretch</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="new-story-topic">Topic</label>
+                  <select class="input select" id="new-story-topic" name="topic">
+                    <option value="surprise" selected>Surprise me</option>
+                    <option value="animals">Animals</option>
+                    <option value="space">Space</option>
+                    <option value="mystery">Mystery</option>
+                    <option value="friendship">Friendship</option>
+                    <option value="adventure">Adventure</option>
+                    <option value="silly">Silly</option>
+                  </select>
+                </div>
+                <button class="btn btn--primary new-story-card__submit" id="new-story-submit" type="submit">
+                  <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+                  Write me a story
+                </button>
+              </form>
+              <p class="new-story-card__status" id="new-story-status" role="status" aria-live="polite">A new story needs the internet.</p>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- Read a story -->
+      <section class="screen screen--wide" id="screen-passage" aria-labelledby="passage-title" hidden>
+        <div class="reading">
+          <article class="sheet reader-sheet">
+            <header class="reader-head">
+              <div class="reader-head__copy">
+                <h1 id="passage-title" tabindex="-1">Story title</h1>
+                <p class="reader-meta" id="passage-meta"></p>
+              </div>
+              <button class="btn btn--stock btn--small reader-read" id="passage-read" type="button" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg>
+                <span id="passage-read-label">Read to me</span>
+              </button>
+            </header>
+            <div class="reader-text" id="passage-text"></div>
+            <p class="reader-note" id="passage-note"></p>
+            <footer class="reader-foot">
+              <button class="btn btn--stock" id="passage-back" type="button">Back to stories</button>
+              <button class="btn btn--primary" id="passage-ready" type="button">
+                I’m ready for questions
+                <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+              </button>
+            </footer>
+          </article>
+        </div>
+      </section>
+
+      <!-- Questions -->
+      <section class="screen screen--wizard" id="screen-quiz" aria-labelledby="quiz-title" hidden>
+        <div class="wizard">
+          <div class="sheet sheet--quiz">
+            <header class="quiz-head">
+              <div class="quiz-head__copy">
+                <h1 id="quiz-title" tabindex="-1">What do you remember?</h1>
+                <p class="quiz-meta" id="quiz-meta">Question 1 of 3</p>
+              </div>
+              <ol class="quiz-dots" id="quiz-dots" aria-hidden="true">
+                <li></li><li></li><li></li>
+              </ol>
+            </header>
+            <p class="quiz-source" id="quiz-source"></p>
+
+            <div class="quiz-stage">
+              <h2 class="quiz-prompt" id="quiz-prompt" tabindex="-1"></h2>
+              <div class="quiz-options" id="quiz-options" role="group" aria-labelledby="quiz-prompt"></div>
+              <div class="quiz-feedback" id="quiz-feedback" role="status" aria-live="polite" hidden>
+                <p class="quiz-feedback__title" id="quiz-feedback-title"></p>
+                <p class="quiz-feedback__text" id="quiz-feedback-text"></p>
+              </div>
+            </div>
+
+            <footer class="sheet__actions">
+              <button class="btn btn--stock" id="quiz-exit" type="button">Back to stories</button>
+              <button class="btn btn--primary" id="quiz-next" type="button" hidden>
+                <span id="quiz-next-label">Next question</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+              </button>
+            </footer>
+          </div>
+        </div>
+      </section>
+
+      <!-- Looking up a real book -->
+      <section class="screen screen--wizard" id="screen-lookup" aria-labelledby="lookup-title" hidden>
+        <div class="wizard">
+          <div class="sheet sheet--lookup">
+            <div class="lookup-panel" id="lookup-loading">
+              <div class="lookup-mark" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              </div>
+              <h1 id="lookup-title" tabindex="-1">Looking up your pages…</h1>
+              <p class="lookup-book" id="lookup-book"></p>
+              <p class="lede" id="lookup-status" role="status" aria-live="polite">Buddy is checking what happens on those pages.</p>
+              <div class="lookup-progress" aria-hidden="true"><span></span></div>
+            </div>
+
+            <div class="lookup-panel" id="lookup-result" hidden>
+              <div class="lookup-mark lookup-mark--still" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              </div>
+              <h1 id="lookup-fallback-title" tabindex="-1">Buddy could not check those pages</h1>
+              <p class="lookup-book" id="lookup-result-book"></p>
+              <p class="lede" id="lookup-message"></p>
+              <p class="lookup-edition" id="lookup-edition" hidden></p>
+              <ul class="lookup-ranges" id="lookup-ranges" aria-label="Pages Buddy already has on the shelf" hidden></ul>
+              <div class="lookup-actions">
+                <button class="btn btn--primary" id="lookup-retell" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
+                  Tell Buddy what happened
+                </button>
+                <button class="btn btn--stock" id="lookup-retry" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+                  Try looking up again
+                </button>
+                <button class="btn btn--stock" id="lookup-library" type="button">Read a story instead</button>
+                <button class="btn btn--quiet" id="lookup-back" type="button">Back to my book</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 1: Book -->
+      <section class="screen screen--wizard" id="screen-book" aria-labelledby="book-title" hidden>
+        <div class="wizard">
+          <div class="sheet sheet--book">
+            <div class="sheet__head">
+              <div class="sheet__head-copy">
+                <h1 id="book-title" tabindex="-1">What did you read?</h1>
+                <p class="lede">Type the book title, then show Buddy which pages you turned.</p>
+              </div>
+            </div>
+
+            <form id="book-form" novalidate>
+              <div class="book-grid">
+                <div class="book-fields">
+                  <div class="field">
+                    <label for="book-name">Book title</label>
+                    <input class="input" id="book-name" name="book" type="text" placeholder="The Twits" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="90" required aria-describedby="book-name-help">
+                    <p class="field__help" id="book-name-help" aria-live="polite">The name on the cover is perfect.</p>
+                  </div>
+
+                  <div class="field">
+                    <label for="book-author">Author <span class="field__optional">optional</span></label>
+                    <input class="input" id="book-author" name="author" type="text" placeholder="Roald Dahl" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="60">
+                  </div>
+
+                  <fieldset class="pages" aria-describedby="pages-help">
+                    <legend>Pages I read</legend>
+                    <div class="pages__row">
+                      <div class="field field--page">
+                        <label for="page-from">From page</label>
+                        <input class="input input--page num" id="page-from" name="pageFrom" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="12" autocomplete="off" enterkeyhint="next" maxlength="4" required>
+                      </div>
+                      <span class="pages__to" aria-hidden="true">to</span>
+                      <div class="field field--page">
+                        <label for="page-to">To page</label>
+                        <input class="input input--page num" id="page-to" name="pageTo" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="18" autocomplete="off" enterkeyhint="done" maxlength="4" required>
+                      </div>
+                    </div>
+                    <p class="field__help" id="pages-help" role="alert">Use the page numbers in your book.</p>
+                  </fieldset>
+                </div>
+
+                <aside class="reading-slip" aria-labelledby="slip-heading">
+                  <h2 class="reading-slip__title" id="slip-heading">Your reading slip</h2>
+                  <dl class="reading-slip__lines">
+                    <div class="reading-slip__line">
+                      <dt>Book</dt>
+                      <dd id="slip-title">Not named yet</dd>
+                    </div>
+                    <div class="reading-slip__line">
+                      <dt>Author</dt>
+                      <dd id="slip-author">Not added yet</dd>
+                    </div>
+                    <div class="reading-slip__line">
+                      <dt>Pages</dt>
+                      <dd id="slip-pages">Not added yet</dd>
+                    </div>
+                  </dl>
+                  <p class="reading-slip__count" id="slip-count" hidden></p>
+                  <p class="reading-slip__stamp" id="slip-stamp">Ready when you are</p>
+                </aside>
+              </div>
+
+              <div class="sheet__actions sheet__actions--book">
+                <button class="btn btn--stock" id="book-back" type="button">Back</button>
+                <div class="action-pair">
+                  <button class="btn btn--quiet" id="book-retell" type="button">Tell Buddy instead</button>
+                  <button class="btn btn--primary" type="submit">
+                    Next: Buddy’s questions
+                    <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Tell Buddy -->
+      <section class="screen screen--wizard" id="screen-tell" aria-labelledby="tell-title" hidden>
+        <div class="wizard">
+          <div class="sheet sheet--tell">
+            <div class="sheet__head sheet__head--tell">
+              <div class="sheet__head-copy">
+                <h1 id="tell-title" tabindex="-1">Tell Buddy what happened</h1>
+                <p class="lede">Use your own words. A few sentences is plenty.</p>
+              </div>
+              <p class="book-tag">
+                <span class="book-tag__title" id="tell-book">Your book</span>
+                <span class="book-tag__pages" id="tell-pages">Pages 1 to 1</span>
+              </p>
+            </div>
+
+            <div class="tell-grid">
+              <div class="mic-station">
+                <button class="mic-btn" id="mic-btn" type="button" aria-pressed="false" aria-label="Start talking" aria-describedby="mic-help">
+                  <svg class="icon icon--mic-on" aria-hidden="true"><use href="#i-mic"/></svg>
+                  <svg class="icon icon--mic-stop" aria-hidden="true"><use href="#i-stop"/></svg>
+                </button>
+                <div class="mic-waves" id="mic-waves" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <p class="mic-status" id="mic-status" role="status" aria-live="polite">Tap the mic and talk</p>
+                <p class="mic-help" id="mic-help">Buddy writes down your words. Take your time.</p>
+              </div>
+
+              <div class="story">
+                <div class="story__head">
+                  <label for="story-text">Your story</label>
+                  <span class="story__count num" id="word-count">0 words</span>
+                </div>
+                <textarea class="input story__input" id="story-text" name="story" rows="7" placeholder="Your story will appear here." autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-describedby="story-help story-error"></textarea>
+                <div class="story__messages">
+                  <p class="field__help" id="story-help">You can also type or fix words in this box.</p>
+                  <p class="field__error" id="story-error" role="alert" hidden></p>
+                </div>
+                <div class="story__tools">
+                  <button class="btn btn--stock btn--small" id="read-back" type="button" disabled>
+                    <svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg>
+                    <span id="read-back-label">Read it back</span>
+                  </button>
+                  <button class="btn btn--quiet btn--small" id="clear-story" type="button" disabled>Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="sheet__actions">
+              <button class="btn btn--stock" id="tell-back" type="button">Back</button>
+              <button class="btn btn--primary" id="finish-reading" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+                Finish and see my score
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Well done -->
+      <section class="screen screen--wizard" id="screen-done" aria-labelledby="done-title" hidden>
+        <div class="wizard">
+          <div class="done-card">
+            <div class="score-field">
+              <svg class="buddy buddy--done" viewBox="-50 0 360 330" aria-hidden="true"><use href="#buddy-art"/></svg>
+              <p class="score-field__label">Your score</p>
+              <p class="score-big" aria-label="Score"><span class="num" id="done-score">0</span><span class="score-big__out">/10</span></p>
+              <ul class="breakdown" id="done-breakdown" aria-label="Score breakdown">
+                <li id="b-row-1"><span id="b-label-1">Told the story</span><strong class="num" id="b-value-1">0/4</strong></li>
+                <li id="b-row-2"><span id="b-label-2">Story clues</span><strong class="num" id="b-value-2">0/4</strong></li>
+                <li id="b-row-3"><span id="b-label-3">Pages read</span><strong class="num" id="b-value-3">0/2</strong></li>
+              </ul>
+            </div>
+
+            <div class="done-copy">
+              <h1 id="done-title" tabindex="-1">Well done!</h1>
+              <p class="done-book"><strong id="done-book-title">Your book</strong><span id="done-pages">Pages 1 to 1</span></p>
+              <p class="done-feedback" id="done-feedback"></p>
+
+              <div class="points-earned">
+                <p class="points-earned__label">Points earned</p>
+                <p class="points-earned__total"><span class="num" id="done-points">0</span><span class="points-earned__unit">points</span></p>
+                <ul class="points-breakdown" aria-label="How you earned your points">
+                  <li><span>Finishing</span><span class="num">+10</span></li>
+                  <li><span id="p-pages-label">Pages read</span><span class="num" id="p-pages">+0</span></li>
+                  <li><span id="p-score-label">Story score</span><span class="num" id="p-score">+0</span></li>
+                  <li id="p-bonus-row" hidden><span id="p-bonus-label">Story clues bonus</span><span class="num" id="p-bonus">+5</span></li>
+                </ul>
+                <p class="points-earned__all">You now have <mark id="done-points-all">0 points</mark>.</p>
+              </div>
+
+              <div class="done-extra">
+                <details class="done-story" id="done-details">
+                  <summary id="done-details-summary">See what I told Buddy</summary>
+                  <div id="done-details-body"></div>
+                </details>
+                <button class="btn btn--quiet btn--small done-hear" id="hear-again" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg>
+                  Hear Buddy again
+                </button>
+              </div>
+
+              <div class="done-actions">
+                <button class="btn btn--primary" id="read-another" type="button"><span id="read-another-label">Read another book</span></button>
+                <button class="btn btn--stock" id="done-home" type="button">Back to home</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="visually-hidden" id="app-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    </main>
+  </div>
+
+  <!-- Reading log -->
+  <dialog class="log-dialog" id="log-dialog" aria-labelledby="log-title">
+    <div class="log-dialog__inner">
+      <header class="log-dialog__head">
+        <div>
+          <h2 id="log-title">My reading log</h2>
+          <p class="log-dialog__sub" id="log-summary">No books logged yet</p>
+        </div>
+        <button class="btn btn--stock btn--icon" id="log-close-top" type="button" aria-label="Close reading log">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="log-dialog__body" id="log-body"></div>
+      <footer class="log-dialog__foot">
+        <button class="btn btn--stock" id="log-close-foot" type="button">Close</button>
+        <details class="grownups">
+          <summary>For grown-ups</summary>
+          <div class="grownups__panel">
+            <p class="grownups__note">Progress stays on this iPad unless you export it. Tip: in Safari, tap Share, then Add to Home Screen, so Reading Buddy opens like an app.</p>
+            <div class="grownups__actions">
+              <button class="btn btn--stock btn--small" id="export-log" type="button">Export reading log</button>
+              <button class="btn btn--quiet btn--small grownups__clear" id="clear-log" type="button">Clear all progress</button>
+            </div>
+          </div>
+        </details>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+    <h2 id="confirm-title">Clear all reading progress?</h2>
+    <p id="confirm-copy">This removes every story, book, score, and point from this iPad. It cannot be undone.</p>
+    <div class="dialog-actions">
+      <button class="btn btn--stock" id="confirm-cancel" type="button">Keep my progress</button>
+      <button class="btn btn--danger" id="confirm-clear" type="button">Clear everything</button>
+    </div>
+  </dialog>
+
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+
+  <noscript>
+    <p class="noscript-note">Reading Buddy needs JavaScript to save your books, listen to your story, and count your points. Turn it on in Settings, then reload this page.</p>
+  </noscript>
+</body>
+</html>

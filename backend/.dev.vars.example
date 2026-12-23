@@ -1,0 +1,6 @@
+# Copy to backend/.dev.vars for local development. Never commit .dev.vars.
+GROQ_API_KEY=
+# Optional: a search API key makes cloud lookup reliable. Locally, server.mjs already searches via curl.
+# BRAVE_SEARCH_API_KEY=
+# TAVILY_API_KEY=
+# ALLOWED_ORIGINS=*

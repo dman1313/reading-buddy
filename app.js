@@ -1,0 +1,2867 @@
+(() => {
+  'use strict';
+
+  document.documentElement.classList.add('js');
+
+  const STORAGE_KEY = 'readingBuddy.v1';
+  const DRAFT_KEY = 'readingBuddy.draft.v1';
+  const SCREENS = ['home', 'library', 'passage', 'quiz', 'lookup', 'book', 'tell', 'done'];
+  const STORY_CREDIT = 5;
+  const QUIZ_QUESTION_COUNT = 3;
+  const LEVEL_WORD_RANGES = { easy: [80, 155], growing: [140, 270], stretch: [230, 390] };
+
+  const runtimeConfig = window.READING_BUDDY_CONFIG && typeof window.READING_BUDDY_CONFIG === 'object'
+    ? window.READING_BUDDY_CONFIG
+    : {};
+  const API_BASE = String(runtimeConfig.apiBase || '').replace(/\/+$/, '');
+
+  const $ = (id) => document.getElementById(id);
+
+  const el = {
+    steps: $('steps'),
+    stepNames: [$('step-1-name'), $('step-2-name'), $('step-3-name')],
+    screens: {
+      home: $('screen-home'),
+      library: $('screen-library'),
+      passage: $('screen-passage'),
+      quiz: $('screen-quiz'),
+      lookup: $('screen-lookup'),
+      book: $('screen-book'),
+      tell: $('screen-tell'),
+      done: $('screen-done'),
+    },
+    brandHome: $('brand-home'),
+    pointsChipText: $('points-chip-text'),
+    topLog: $('top-log'),
+    statPoints: $('stat-points'),
+    statStreak: $('stat-streak'),
+    statBooks: $('stat-books'),
+    storageNote: $('storage-note'),
+    startReading: $('start-reading'),
+    ownBook: $('own-book'),
+    homeLog: $('home-log'),
+
+    libraryHome: $('library-home'),
+    levelFilters: $('level-filters'),
+    libraryStatus: $('library-status'),
+    libraryRetry: $('library-retry'),
+    storyList: $('story-list'),
+    newStoryForm: $('new-story-form'),
+    newStoryLevel: $('new-story-level'),
+    newStoryTopic: $('new-story-topic'),
+    newStoryStatus: $('new-story-status'),
+    newStorySubmit: $('new-story-submit'),
+
+    passageTitle: $('passage-title'),
+    passageMeta: $('passage-meta'),
+    passageRead: $('passage-read'),
+    passageReadLabel: $('passage-read-label'),
+    passageText: $('passage-text'),
+    passageNote: $('passage-note'),
+    passageBack: $('passage-back'),
+    passageReady: $('passage-ready'),
+
+    quizTitle: $('quiz-title'),
+    quizMeta: $('quiz-meta'),
+    quizDots: $('quiz-dots'),
+    quizSource: $('quiz-source'),
+    quizPrompt: $('quiz-prompt'),
+    quizOptions: $('quiz-options'),
+    quizFeedback: $('quiz-feedback'),
+    quizFeedbackTitle: $('quiz-feedback-title'),
+    quizFeedbackText: $('quiz-feedback-text'),
+    quizExit: $('quiz-exit'),
+    quizNext: $('quiz-next'),
+    quizNextLabel: $('quiz-next-label'),
+
+    lookupLoading: $('lookup-loading'),
+    lookupTitle: $('lookup-title'),
+    lookupBook: $('lookup-book'),
+    lookupStatus: $('lookup-status'),
+    lookupResult: $('lookup-result'),
+    lookupFallbackTitle: $('lookup-fallback-title'),
+    lookupResultBook: $('lookup-result-book'),
+    lookupMessage: $('lookup-message'),
+    lookupEdition: $('lookup-edition'),
+    lookupRanges: $('lookup-ranges'),
+    lookupRetell: $('lookup-retell'),
+    lookupRetry: $('lookup-retry'),
+    lookupLibrary: $('lookup-library'),
+    lookupBack: $('lookup-back'),
+
+    bookForm: $('book-form'),
+    bookName: $('book-name'),
+    bookNameHelp: $('book-name-help'),
+    bookAuthor: $('book-author'),
+    pageFrom: $('page-from'),
+    pageTo: $('page-to'),
+    pagesHelp: $('pages-help'),
+    slipTitle: $('slip-title'),
+    slipAuthor: $('slip-author'),
+    slipPages: $('slip-pages'),
+    slipCount: $('slip-count'),
+    slipStamp: $('slip-stamp'),
+    bookBack: $('book-back'),
+    bookRetell: $('book-retell'),
+
+    tellBook: $('tell-book'),
+    tellPages: $('tell-pages'),
+    micStation: $('mic-btn') ? $('mic-btn').closest('.mic-station') : null,
+    micBtn: $('mic-btn'),
+    micStatus: $('mic-status'),
+    micHelp: $('mic-help'),
+    storyInput: $('story-text'),
+    wordCount: $('word-count'),
+    storyHelp: $('story-help'),
+    storyError: $('story-error'),
+    readBack: $('read-back'),
+    readBackLabel: $('read-back-label'),
+    clearStory: $('clear-story'),
+    tellBack: $('tell-back'),
+    finishReading: $('finish-reading'),
+
+    doneScore: $('done-score'),
+    doneBreakdown: $('done-breakdown'),
+    doneTitle: $('done-title'),
+    doneBookTitle: $('done-book-title'),
+    donePages: $('done-pages'),
+    doneFeedback: $('done-feedback'),
+    donePoints: $('done-points'),
+    pPagesLabel: $('p-pages-label'),
+    pPages: $('p-pages'),
+    pScoreLabel: $('p-score-label'),
+    pScore: $('p-score'),
+    pBonusRow: $('p-bonus-row'),
+    pBonusLabel: $('p-bonus-label'),
+    pBonus: $('p-bonus'),
+    donePointsAll: $('done-points-all'),
+    doneDetails: $('done-details'),
+    doneDetailsSummary: $('done-details-summary'),
+    doneDetailsBody: $('done-details-body'),
+    readAnother: $('read-another'),
+    readAnotherLabel: $('read-another-label'),
+    doneHome: $('done-home'),
+    hearAgain: $('hear-again'),
+    confetti: $('confetti'),
+
+    logDialog: $('log-dialog'),
+    logSummary: $('log-summary'),
+    logBody: $('log-body'),
+    logCloseTop: $('log-close-top'),
+    logCloseFoot: $('log-close-foot'),
+    exportLog: $('export-log'),
+    clearLog: $('clear-log'),
+    confirmDialog: $('confirm-dialog'),
+    confirmCancel: $('confirm-cancel'),
+    confirmClear: $('confirm-clear'),
+
+    appStatus: $('app-status'),
+  };
+
+  let sessions = [];
+  let draft = emptyDraft();
+  let lastResult = null;
+  let currentScreen = 'home';
+  let canPersist = true;
+
+  const content = {
+    status: 'loading',
+    levels: [],
+    stories: [],
+    notes: [],
+    error: '',
+  };
+  let libraryFilter = 'all';
+  let generatingStory = false;
+  let activePassage = null;
+  let activeQuiz = null;
+  let quizIndex = 0;
+  let quizAnswers = [null, null, null];
+  let lookupContext = null;
+  let lookupToken = 0;
+  let lookupBusy = false;
+  let lookupMessageTimer = null;
+  let lookupProgressTimer = null;
+
+  function emptyDraft() {
+    return { book: '', author: '', pageFrom: '', pageTo: '', story: '' };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Storage                                                            */
+  /* ------------------------------------------------------------------ */
+
+  function testStorage() {
+    try {
+      const key = '__reading_buddy_test__';
+      window.localStorage.setItem(key, '1');
+      window.localStorage.removeItem(key);
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function makeId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return 'read-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  }
+
+  function clampInt(value, min, max, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  }
+
+  function cleanText(value, max) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+  }
+
+  function sanitizeQuizQuestion(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const prompt = cleanText(raw.prompt, 160);
+    if (prompt.length < 4) return null;
+    const rawOptions = Array.isArray(raw.options) ? raw.options : [];
+    if (rawOptions.length !== 3) return null;
+    const options = [];
+    const seen = new Set();
+    for (const option of rawOptions) {
+      const text = cleanText(option, 110);
+      const key = text.toLowerCase();
+      if (!text || seen.has(key)) return null;
+      seen.add(key);
+      options.push(text);
+    }
+    const answer = Number(raw.answer);
+    if (!Number.isInteger(answer) || answer < 0 || answer > 2) return null;
+    let chosen = null;
+    if (raw.chosen !== null && raw.chosen !== undefined) {
+      const picked = Number(raw.chosen);
+      if (Number.isInteger(picked) && picked >= 0 && picked <= 2) chosen = picked;
+    }
+    return {
+      prompt,
+      options,
+      answer,
+      chosen,
+      correct: chosen !== null && chosen === answer,
+      hint: cleanText(raw.hint, 240) || 'Look back at what happened in the story.',
+    };
+  }
+
+  function sanitizeSources(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      const url = String(item.url || '').trim();
+      if (!/^https?:\/\//i.test(url)) return;
+      const title = cleanText(item.title, 120) || url;
+      if (out.some((existing) => existing.url === url)) return;
+      out.push({ title, url });
+    });
+    return out.slice(0, 4);
+  }
+
+  function sanitizeSession(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const created = new Date(raw.createdAt);
+    const createdAt = Number.isNaN(created.getTime()) ? new Date().toISOString() : created.toISOString();
+    const id = typeof raw.id === 'string' && raw.id ? raw.id : makeId();
+
+    if (raw.kind === 'story' || raw.kind === 'book') {
+      const book = cleanText(raw.book != null ? raw.book : raw.title, 90);
+      if (!book) return null;
+      const rawQuestions = Array.isArray(raw.questions) ? raw.questions : [];
+      if (rawQuestions.length !== QUIZ_QUESTION_COUNT) return null;
+      const questions = rawQuestions.map(sanitizeQuizQuestion);
+      if (questions.some((question) => !question || question.chosen === null)) return null;
+
+      const correct = questions.filter((question) => question.correct).length;
+      const score = quizScore(correct);
+      const bonus = correct === QUIZ_QUESTION_COUNT ? 5 : 0;
+      const base = {
+        id,
+        createdAt,
+        kind: raw.kind,
+        book,
+        questions,
+        correct,
+        score,
+        breakdown: { answers: correct * 3, finishing: 1 },
+        bonus,
+        feedback: cleanText(raw.feedback, 240) || quizFeedback(correct),
+        sourceNote: cleanText(raw.sourceNote, 320),
+        sources: sanitizeSources(raw.sources),
+      };
+
+      if (raw.kind === 'story') {
+        const level = Object.prototype.hasOwnProperty.call(LEVEL_WORD_RANGES, raw.level) ? raw.level : 'growing';
+        const credit = STORY_CREDIT;
+        const points = 10 + credit + score * 5 + bonus;
+        return Object.assign(base, {
+          level,
+          levelLabel: cleanText(raw.levelLabel, 30) || levelLabel(level),
+          topic: cleanText(raw.topic, 30) || 'surprise',
+          wordCount: clampInt(raw.wordCount, 1, 5000, 100),
+          pages: 0,
+          credit,
+          points,
+        });
+      }
+
+      const pageFrom = clampInt(raw.pageFrom, 1, 9999, 1);
+      const pageTo = clampInt(raw.pageTo, pageFrom, 9999, pageFrom);
+      const pages = pageTo - pageFrom + 1;
+      const points = 10 + pages + score * 5 + bonus;
+      return Object.assign(base, {
+        author: cleanText(raw.author, 60),
+        pageFrom,
+        pageTo,
+        pages,
+        credit: pages,
+        points,
+      });
+    }
+
+    const book = cleanText(raw.book, 90);
+    const transcript = cleanText(raw.transcript, 4000);
+    if (!book || !transcript) return null;
+
+    const pageFrom = clampInt(raw.pageFrom, 1, 9999, 1);
+    const pageTo = clampInt(raw.pageTo, pageFrom, 9999, pageFrom);
+    const pages = clampInt(raw.pages, 1, 9999, pageTo - pageFrom + 1);
+    const words = clampInt(raw.words, 1, 5000, countWords(transcript));
+    const score = clampInt(raw.score, 1, 10, 1);
+    const points = clampInt(raw.points, 0, 10000000, 10 + pages + score * 5);
+    const b = raw.breakdown && typeof raw.breakdown === 'object' ? raw.breakdown : {};
+
+    return {
+      id,
+      createdAt,
+      kind: 'retell',
+      book,
+      pageFrom,
+      pageTo,
+      pages,
+      transcript,
+      words,
+      score,
+      breakdown: {
+        telling: clampInt(b.telling, 0, 4, 1),
+        clues: clampInt(b.clues, 0, 4, 0),
+        finishing: clampInt(b.finishing, 0, 2, 1),
+      },
+      clueHits: clampInt(raw.clueHits, 0, 6, 0),
+      bonus: clampInt(raw.bonus, 0, 5, 0),
+      points,
+      feedback: cleanText(raw.feedback, 240),
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        sessions = [];
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.sessions) ? parsed.sessions : [];
+      sessions = list.map(sanitizeSession).filter(Boolean);
+    } catch (_error) {
+      sessions = [];
+    }
+  }
+
+  function persistState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, sessions }));
+      canPersist = true;
+    } catch (_error) {
+      canPersist = false;
+    }
+    if (el.storageNote) el.storageNote.hidden = canPersist;
+  }
+
+  function loadDraft() {
+    if (!el.storyInput) return;
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      draft = {
+        book: typeof parsed.book === 'string' ? parsed.book.slice(0, 90) : '',
+        author: typeof parsed.author === 'string' ? parsed.author.slice(0, 60) : '',
+        pageFrom: typeof parsed.pageFrom === 'string' ? parsed.pageFrom.replace(/\D/g, '').slice(0, 4) : '',
+        pageTo: typeof parsed.pageTo === 'string' ? parsed.pageTo.replace(/\D/g, '').slice(0, 4) : '',
+        story: typeof parsed.story === 'string' ? parsed.story.slice(0, 4000) : '',
+      };
+    } catch (_error) {
+      draft = emptyDraft();
+    }
+  }
+
+  function saveDraft() {
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch (_error) {
+      /* A missing draft is never worth interrupting a story for. */
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Words, clues, score, and points                                    */
+  /* ------------------------------------------------------------------ */
+
+  const CAP_STOP = new Set([
+    'the', 'a', 'an', 'he', 'she', 'it', 'they', 'we', 'i', 'but', 'so', 'then', 'next', 'after', 'before',
+    'when', 'while', 'once', 'one', 'first', 'finally', 'suddenly', 'later', 'soon', 'now', 'and', 'because',
+    'however', 'although', 'inside', 'outside', 'at', 'in', 'on', 'during', 'meanwhile', 'eventually', 'lastly',
+    'his', 'her', 'their', 'our', 'my', 'this', 'that', 'there', 'every', 'some', 'all', 'no', 'not', 'yes',
+    'ok', 'okay', 'well', 'today', 'yesterday', 'tomorrow', 'monday', 'tuesday', 'wednesday', 'thursday',
+    'friday', 'saturday', 'sunday', 'mum', 'mom', 'dad', 'mother', 'father',
+  ]);
+
+  const CLUE_GROUPS = [
+    {
+      key: 'who',
+      label: 'who was there',
+      words: [
+        'i', 'me', 'my', 'mine', 'we', 'us', 'our', 'he', 'him', 'his', 'she', 'her', 'hers', 'they', 'them',
+        'their', 'you', 'your', 'boy', 'boys', 'girl', 'girls', 'man', 'men', 'woman', 'women', 'child',
+        'children', 'kid', 'kids', 'baby', 'mum', 'mom', 'mummy', 'mommy', 'dad', 'daddy', 'father', 'mother',
+        'parent', 'parents', 'family', 'friend', 'friends', 'teacher', 'brother', 'sister', 'grandma', 'grandpa',
+        'grandmother', 'grandfather', 'aunt', 'uncle', 'cousin', 'dog', 'dogs', 'puppy', 'cat', 'cats', 'kitten',
+        'fox', 'rabbit', 'bunny', 'bear', 'bird', 'owl', 'mouse', 'rat', 'lion', 'tiger', 'elephant', 'monkey',
+        'wolf', 'pig', 'sheep', 'horse', 'dragon', 'monster', 'giant', 'witch', 'wizard', 'fairy', 'princess',
+        'prince', 'king', 'queen', 'pirate', 'robot', 'alien', 'animal', 'animals', 'creature', 'people',
+        'person', 'everyone', 'someone', 'nobody', 'named', 'called',
+      ],
+    },
+    {
+      key: 'where',
+      label: 'where it happened',
+      words: [
+        'in', 'inside', 'outside', 'at', 'on', 'under', 'over', 'near', 'by', 'into', 'onto', 'through', 'across',
+        'around', 'forest', 'woods', 'wood', 'house', 'home', 'school', 'classroom', 'park', 'playground',
+        'garden', 'yard', 'castle', 'palace', 'cave', 'cabin', 'hut', 'island', 'sea', 'ocean', 'beach', 'river',
+        'lake', 'pond', 'mountain', 'hill', 'town', 'city', 'village', 'street', 'road', 'room', 'bedroom',
+        'kitchen', 'library', 'shop', 'store', 'market', 'ship', 'boat', 'train', 'plane', 'bus', 'car', 'tree',
+        'jungle', 'desert', 'space', 'planet', 'moon', 'world', 'land', 'farm', 'zoo', 'circus', 'camp', 'tent',
+        'bridge', 'tower', 'valley', 'sky', 'night', 'morning', 'evening', 'bed', 'table', 'door', 'window',
+      ],
+    },
+    {
+      key: 'what',
+      label: 'what happened',
+      words: [
+        'went', 'go', 'goes', 'going', 'said', 'says', 'say', 'shouted', 'asked', 'told', 'answered', 'found',
+        'find', 'finds', 'saw', 'see', 'sees', 'looked', 'look', 'ran', 'run', 'runs', 'walked', 'walk',
+        'jumped', 'jump', 'flew', 'fly', 'swam', 'swim', 'climbed', 'climb', 'opened', 'open', 'closed', 'close',
+        'helped', 'help', 'tried', 'try', 'made', 'make', 'took', 'take', 'gave', 'give', 'got', 'get', 'put',
+        'picked', 'caught', 'catch', 'ate', 'eat', 'drank', 'drink', 'read', 'wrote', 'drew', 'built', 'broke',
+        'fixed', 'solved', 'escaped', 'rescued', 'saved', 'lost', 'hid', 'hide', 'fell', 'fall', 'met', 'meet',
+        'left', 'leave', 'came', 'come', 'arrived', 'started', 'stopped', 'turned', 'played', 'play', 'laughed',
+        'cried', 'smiled', 'whispered', 'wanted', 'want', 'needed', 'need', 'decided', 'discovered', 'learned',
+        'learnt', 'searched', 'waited', 'watched', 'heard', 'listened', 'called', 'pushed', 'pulled', 'carried',
+        'dropped', 'threw', 'kicked', 'held', 'kept', 'stood', 'sat', 'slept', 'woke', 'rode', 'drove', 'sailed',
+        'fought', 'won', 'led', 'followed', 'chased', 'hugged', 'shared', 'planted', 'cooked', 'cleaned',
+        'finished', 'began', 'begun', 'named',
+      ],
+      pastTense: true,
+    },
+    {
+      key: 'how',
+      label: 'how someone felt',
+      words: [
+        'happy', 'sad', 'angry', 'cross', 'scared', 'afraid', 'frightened', 'excited', 'worried', 'surprised',
+        'amazed', 'glad', 'proud', 'brave', 'kind', 'mean', 'lonely', 'nervous', 'upset', 'pleased', 'confused',
+        'shy', 'tired', 'bored', 'calm', 'safe', 'sorry', 'grateful', 'thankful', 'hopeful', 'curious', 'laughed',
+        'cried', 'smiled', 'loved', 'love', 'liked', 'like', 'hated', 'hate', 'enjoyed', 'enjoy', 'felt', 'feels',
+        'feel', 'feeling', 'thought', 'think', 'thinks', 'wondered', 'wonder', 'wished', 'wish', 'hoped', 'hope',
+        'realised', 'realized', 'knew', 'know', 'idea', 'dream', 'dreamed', 'dreamt', 'missed', 'wanted', 'want',
+      ],
+    },
+    {
+      key: 'turn',
+      label: 'what happened next',
+      words: [
+        'but', 'suddenly', 'however', 'because', 'so', 'then', 'finally', 'until', 'when', 'after', 'before',
+        'luckily', 'unfortunately', 'instead', 'although', 'while', 'if', 'decided', 'tried', 'helped', 'solved',
+        'escaped', 'rescued', 'found', 'lost', 'caught', 'fixed', 'saved', 'won', 'began', 'started', 'stopped',
+        'discovered', 'realised', 'realized', 'learned', 'learnt', 'met', 'arrived', 'returned', 'gave', 'took',
+        'opened', 'closed', 'ran', 'flew', 'fell', 'jumped', 'shouted', 'whispered', 'went', 'came', 'became',
+      ],
+      phrases: ['but then', 'so then', 'after that', 'one day', 'the next day', 'all of a sudden', 'once upon a time'],
+    },
+    {
+      key: 'end',
+      label: 'how it ended',
+      words: [
+        'finally', 'lastly', 'end', 'ended', 'ending', 'finished', 'home', 'together', 'forever', 'happy',
+        'happily', 'friends', 'best', 'favourite', 'favorite', 'loved', 'liked', 'recommend', 'hope', 'wished',
+        'next', 'again', 'peaceful', 'safe', 'proud', 'lesson', 'moral', 'learnt', 'learned', 'realised',
+        'realized',
+      ],
+      phrases: ['the end', 'in the end', 'at last', 'next time', 'once again', 'happily ever after', 'they lived', 'back home', 'from then on', "can't wait", 'cant wait'],
+      tailOnly: true,
+    },
+  ];
+
+  function countWords(text) {
+    const matches = String(text || '').match(/[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)?/g);
+    return matches ? matches.length : 0;
+  }
+
+  function tokensOf(text) {
+    const matches = String(text || '').toLowerCase().replace(/[’]/g, "'").match(/[a-z0-9]+(?:'[a-z0-9]+)?/g);
+    return matches || [];
+  }
+
+  function detectClues(text) {
+    const tokens = tokensOf(text);
+    const normalized = ' ' + tokens.join(' ') + ' ';
+    const tailStart = Math.max(0, tokens.length - Math.max(8, Math.ceil(tokens.length * 0.3)));
+    const tail = ' ' + tokens.slice(tailStart).join(' ') + ' ';
+    const rawTokens = String(text || '').match(/[A-Za-z][A-Za-z'’]*/g) || [];
+    const properNames = rawTokens.slice(1).filter((word) => /^[A-Z][a-z]{2,}/.test(word) && !CAP_STOP.has(word.toLowerCase()));
+    const results = [];
+
+    CLUE_GROUPS.forEach((group) => {
+      const haystack = group.tailOnly ? tail : normalized;
+      let hit = group.words.some((word) => haystack.includes(' ' + word + ' '));
+      if (!hit && group.phrases) {
+        const phraseText = group.tailOnly ? tail : normalized;
+        hit = group.phrases.some((phrase) => phraseText.includes(' ' + phrase + ' '));
+      }
+      if (!hit && group.pastTense) hit = tokens.some((word) => /^[a-z]{3,}ed$/.test(word));
+      if (!hit && group.key === 'who' && properNames.length > 0) hit = true;
+      results.push({ key: group.key, label: group.label, hit });
+    });
+
+    const missed = results.filter((item) => !item.hit).map((item) => item.label);
+    return { groups: results, hits: results.length - missed.length, missed, properNames };
+  }
+
+  function joinIdeas(items) {
+    if (items.length <= 1) return items[0] || '';
+    if (items.length === 2) return items[0] + ' and ' + items[1];
+    return items.slice(0, -1).join(', ') + ', and ' + items[items.length - 1];
+  }
+
+  function buildFeedback(score, words, clues) {
+    if (score >= 9) return 'Brilliant! You remembered so much of the story. Keep going!';
+    if (words < 12) return 'You made a great start. Next time, tell who was there and what happened.';
+    if (clues.missed.length === 0) return 'Great storytelling! Add a little more detail next time to reach the top score.';
+    if (clues.missed.length >= 3) return 'Great start! Tell a little more about ' + joinIdeas(clues.missed.slice(0, 2)) + '.';
+    return 'Great storytelling! Next time, add ' + clues.missed[0] + '.';
+  }
+
+  function levelLabel(level) {
+    if (level === 'easy') return 'Easy';
+    if (level === 'stretch') return 'Stretch';
+    return 'Just right';
+  }
+
+  function quizScore(correct) {
+    return clampInt(correct, 0, QUIZ_QUESTION_COUNT, 0) * 3 + 1;
+  }
+
+  function quizFeedback(correct) {
+    if (correct >= 3) return 'Perfect! You remembered every detail. Brilliant reading!';
+    if (correct === 2) return 'Great reading! You caught most of the details. One more read will make it perfect.';
+    if (correct === 1) return 'Nice try! You caught one detail. Read it once more and see how many you catch next time.';
+    return 'Good effort! Read it once more and see how many details you catch next time.';
+  }
+
+  function evaluateReading(input) {
+    const transcript = cleanText(input.text, 4000);
+    const words = countWords(transcript);
+    const clues = detectClues(transcript);
+    const pageFrom = clampInt(input.pageFrom, 1, 9999, 1);
+    const pageTo = clampInt(input.pageTo, pageFrom, 9999, pageFrom);
+    const pages = pageTo - pageFrom + 1;
+
+    let telling = 0;
+    if (words > 0) {
+      if (words >= 45) telling = 4;
+      else if (words >= 25) telling = 3;
+      else if (words >= 12) telling = 2;
+      else telling = 1;
+    }
+
+    let clueScore = 0;
+    if (words >= 1 && clues.hits >= 1) clueScore = 1;
+    if (words >= 8 && clues.hits >= 3) clueScore = 2;
+    if (words >= 18 && clues.hits >= 5) clueScore = 3;
+    if (words >= 28 && clues.hits === 6) clueScore = 4;
+
+    const finishing = pages >= 8 ? 2 : 1;
+    const score = telling + clueScore + finishing;
+    const bonus = clues.hits >= 5 ? 5 : 0;
+    const points = 10 + pages + score * 5 + bonus;
+    const feedback = buildFeedback(score, words, clues);
+
+    return {
+      book: cleanText(input.book, 90) || 'My book',
+      pageFrom,
+      pageTo,
+      pages,
+      transcript,
+      words,
+      score,
+      breakdown: { telling, clues: clueScore, finishing },
+      clueHits: clues.hits,
+      bonus,
+      points,
+      feedback,
+    };
+  }
+
+  function pagesLabel(pageFrom, pageTo) {
+    const from = clampInt(pageFrom, 1, 9999, 1);
+    const to = clampInt(pageTo, from, 9999, from);
+    return from === to ? 'Page ' + from : 'Pages ' + from + ' to ' + to;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Numbers, dates, streak                                             */
+  /* ------------------------------------------------------------------ */
+
+  const numberFormat = new Intl.NumberFormat('en-US');
+  const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  function formatNumber(value) {
+    return numberFormat.format(Number(value) || 0);
+  }
+
+  function pointsText(value) {
+    return formatNumber(value) + ' ' + (Number(value) === 1 ? 'point' : 'points');
+  }
+
+  function localDateKey(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+
+  function computeStreak(list) {
+    const days = new Set();
+    list.forEach((session) => {
+      const date = new Date(session.createdAt);
+      if (!Number.isNaN(date.getTime())) days.add(localDateKey(date));
+    });
+    if (!days.size) return 0;
+
+    const cursor = new Date();
+    cursor.setHours(12, 0, 0, 0);
+    if (!days.has(localDateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+
+    let streak = 0;
+    while (days.has(localDateKey(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function totals() {
+    return {
+      points: sessions.reduce((sum, session) => sum + (Number(session.points) || 0), 0),
+      books: sessions.length,
+      streak: computeStreak(sessions),
+    };
+  }
+
+  function updateStats() {
+    const all = totals();
+    if (el.pointsChipText) el.pointsChipText.textContent = pointsText(all.points);
+    if (el.statPoints) el.statPoints.textContent = formatNumber(all.points);
+    if (el.statStreak) el.statStreak.textContent = formatNumber(all.streak);
+    if (el.statBooks) el.statBooks.textContent = formatNumber(all.books);
+  }
+
+  function formatDate(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return dateFormat.format(date);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Speech recognition: dictation                                      */
+  /* ------------------------------------------------------------------ */
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognitionSupported = typeof SpeechRecognition === 'function';
+
+  let recognition = null;
+  let micState = 'idle'; // idle | starting | listening
+  let micErrorText = '';
+  let baseText = '';
+  let sessionFinal = '';
+  let interimText = '';
+  let restartTimer = null;
+  let restarting = false;
+  let hasListenedOnce = false;
+  let settingText = false;
+
+  function getRecognitionLang() {
+    const lang = String(navigator.language || 'en-US');
+    if (/^en[-_]GB/i.test(lang)) return 'en-GB';
+    if (/^en[-_]AU/i.test(lang)) return 'en-AU';
+    if (/^en[-_]CA/i.test(lang)) return 'en-CA';
+    if (/^en[-_]IN/i.test(lang)) return 'en-IN';
+    return 'en-US';
+  }
+
+  function combineStoryParts() {
+    return [baseText, sessionFinal, interimText]
+      .map((part) => String(part || '').trim())
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function setStoryText(value) {
+    settingText = true;
+    el.storyInput.value = value;
+    settingText = false;
+    draft.story = value;
+    saveDraft();
+    syncStoryUI();
+  }
+
+  function commitSpeechSession() {
+    const combined = combineStoryParts();
+    baseText = combined;
+    sessionFinal = '';
+    interimText = '';
+    if (el.storyInput.value !== combined) setStoryText(combined);
+  }
+
+  function clearRestartTimer() {
+    if (restartTimer !== null) {
+      window.clearTimeout(restartTimer);
+      restartTimer = null;
+    }
+  }
+
+  function abortRecognitionSilently() {
+    clearRestartTimer();
+    const active = recognition;
+    micState = 'idle';
+    restarting = false;
+    sessionFinal = '';
+    interimText = '';
+    if (active) {
+      try { active.abort(); } catch (_error) { /* already stopped */ }
+    }
+    renderMicUI();
+  }
+
+  function ensureRecognition() {
+    if (!recognitionSupported || recognition) return recognition;
+    try {
+      recognition = new SpeechRecognition();
+    } catch (_error) {
+      return null;
+    }
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.lang = getRecognitionLang();
+
+    recognition.onstart = () => {
+      if (micState === 'idle') return;
+      restarting = false;
+      hasListenedOnce = true;
+      if (micState !== 'listening') {
+        micState = 'listening';
+        renderMicUI();
+      }
+    };
+
+    recognition.onresult = (event) => {
+      if (micState === 'idle') return;
+      restarting = false;
+      let finalPart = '';
+      let interimPart = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const piece = result && result[0] ? result[0].transcript : '';
+        if (result && result.isFinal) finalPart += ' ' + piece;
+        else interimPart += ' ' + piece;
+      }
+      sessionFinal = finalPart.replace(/\s+/g, ' ').trim();
+      interimText = interimPart.replace(/\s+/g, ' ').trim();
+      clearStoryError();
+      setStoryText(combineStoryParts());
+      if (micState !== 'listening') {
+        micState = 'listening';
+        renderMicUI();
+      }
+    };
+
+    recognition.onerror = (event) => {
+      if (micState === 'idle') return;
+      const code = (event && event.error) || '';
+      if (code === 'no-speech' || code === 'aborted') return;
+
+      const wasRestart = restarting && hasListenedOnce;
+      micState = 'idle';
+      restarting = false;
+      clearRestartTimer();
+      commitSpeechSession();
+
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        micErrorText = wasRestart
+          ? 'Buddy stopped while you paused. Tap the mic to keep going, or type your story.'
+          : 'Buddy needs permission to use the microphone. Tap the mic again and choose Allow, or type your story in the box.';
+      } else if (code === 'audio-capture') {
+        micErrorText = 'Buddy cannot find the microphone. Check that no other app is using it, or type your story.';
+      } else if (code === 'network') {
+        micErrorText = 'Buddy lost the connection that turns speech into words. Tap the mic to try again, or type your story.';
+      } else if (code === 'language-not-supported') {
+        micErrorText = 'Buddy does not have this language for listening. Type your story in the box, or check the keyboard language.';
+      } else {
+        micErrorText = 'Buddy could not hear that. Tap the mic to try again, or type your story.';
+      }
+      renderMicUI();
+    };
+
+    recognition.onend = () => {
+      restarting = false;
+      if (micState === 'idle') return;
+      commitSpeechSession();
+      clearRestartTimer();
+      restartTimer = window.setTimeout(() => {
+        restartTimer = null;
+        if (micState === 'idle' || !recognition) return;
+        restarting = true;
+        try {
+          recognition.lang = getRecognitionLang();
+          recognition.start();
+        } catch (_error) {
+          restarting = false;
+          micState = 'idle';
+          commitSpeechSession();
+          micErrorText = 'Buddy stopped while you paused. Tap the mic to keep going, or type your story.';
+          renderMicUI();
+        }
+      }, 260);
+    };
+
+    return recognition;
+  }
+
+  function startListening() {
+    if (!recognitionSupported) return;
+    clearStoryError();
+    stopSpeaking();
+    stopReadBackUI();
+    micErrorText = '';
+    clearRestartTimer();
+
+    const api = ensureRecognition();
+    if (!api) {
+      micErrorText = 'Buddy cannot use the microphone here. Type your story in the box.';
+      renderMicUI();
+      return;
+    }
+
+    baseText = el.storyInput.value;
+    sessionFinal = '';
+    interimText = '';
+    restarting = false;
+    micState = 'starting';
+    renderMicUI();
+
+    try {
+      api.lang = getRecognitionLang();
+      api.start();
+    } catch (_error) {
+      micState = 'idle';
+      micErrorText = 'Buddy could not start listening. Tap the mic to try again, or type your story.';
+      renderMicUI();
+    }
+  }
+
+  function stopListening() {
+    clearRestartTimer();
+    const wasActive = micState !== 'idle';
+    micState = 'idle';
+    restarting = false;
+    if (wasActive) commitSpeechSession();
+    const api = recognition;
+    if (api) {
+      try { api.abort(); } catch (_error) { /* already stopped */ }
+    }
+    sessionFinal = '';
+    interimText = '';
+    renderMicUI();
+  }
+
+  function renderMicUI() {
+    if (!el.micBtn || !el.micStatus || !el.micHelp) return;
+    const active = micState !== 'idle';
+    el.micBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    el.micBtn.setAttribute('aria-label', active ? 'Stop talking' : 'Start talking');
+    el.micBtn.disabled = !recognitionSupported;
+    if (el.micStation) el.micStation.dataset.listening = micState === 'listening' ? 'true' : 'false';
+
+    el.micHelp.classList.remove('is-error');
+    if (!recognitionSupported) {
+      el.micStatus.textContent = 'Talking is not available here';
+      el.micHelp.textContent = 'Type your story in the box. On an iPad, you can also tap the mic on the keyboard.';
+      el.micHelp.classList.add('is-error');
+    } else if (active) {
+      el.micStatus.textContent = micState === 'starting' ? 'Getting ready to listen...' : 'Listening. Tap stop when you are done.';
+      el.micHelp.textContent = 'Keep going. Buddy is writing down your words.';
+    } else if (micErrorText) {
+      el.micStatus.textContent = 'Buddy cannot hear right now';
+      el.micHelp.textContent = micErrorText;
+      el.micHelp.classList.add('is-error');
+    } else {
+      el.micStatus.textContent = 'Tap the mic and talk';
+      el.micHelp.textContent = 'Buddy writes down your words. Take your time.';
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Speech synthesis: Buddy's voice                                    */
+  /* ------------------------------------------------------------------ */
+
+  const synth = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
+  let voices = [];
+  let activeUtterance = null;
+  let speakingMode = null; // 'story' | 'celebration'
+
+  function loadVoices() {
+    if (!synth) return;
+    try {
+      voices = synth.getVoices() || [];
+    } catch (_error) {
+      voices = [];
+    }
+  }
+
+  function pickVoice() {
+    if (!synth) return null;
+    if (!voices.length) loadVoices();
+    const english = voices.filter((voice) => /^en([-_]|$)/i.test(voice.lang || ''));
+    if (!english.length) return null;
+    const preferred = [
+      /Samantha/i, /Karen/i, /Moira/i, /Daniel/i, /Google UK English Female/i, /Google US English/i,
+      /Aria/i, /Jenny/i, /Microsoft (Zira|Aria|Jenny|Libby|Sonia)/i,
+    ];
+    for (let i = 0; i < preferred.length; i += 1) {
+      const match = english.find((voice) => preferred[i].test(voice.name || ''));
+      if (match) return match;
+    }
+    return english.find((voice) => /^en[-_]GB/i.test(voice.lang)) || english.find((voice) => /^en[-_]US/i.test(voice.lang)) || english[0];
+  }
+
+  function speakText(text, options) {
+    const settings = options || {};
+    if (!synth) {
+      if (settings.onend) settings.onend();
+      return false;
+    }
+    const wasBusy = synth.speaking || synth.pending;
+    if (wasBusy) synth.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = pickVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = 'en-US';
+    }
+    utterance.rate = settings.rate || 0.94;
+    utterance.pitch = settings.pitch || 1.04;
+    utterance.volume = 1;
+
+    utterance.onend = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      if (settings.onend) settings.onend();
+    };
+    utterance.onerror = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      if (settings.onend) settings.onend();
+    };
+
+    activeUtterance = utterance;
+    const begin = () => {
+      try {
+        synth.speak(utterance);
+      } catch (_error) {
+        activeUtterance = null;
+        if (settings.onend) settings.onend();
+      }
+    };
+
+    if (wasBusy) window.setTimeout(begin, 60);
+    else begin();
+    return true;
+  }
+
+  function stopSpeaking() {
+    const wasSpeaking = speakingMode !== null || activeUtterance !== null;
+    speakingMode = null;
+    activeUtterance = null;
+    if (synth) {
+      try {
+        if (synth.speaking || synth.pending) synth.cancel();
+      } catch (_error) { /* nothing to cancel */ }
+    }
+    if (wasSpeaking) {
+      setReadBackUI(false);
+      setPassageReadUI(false);
+    }
+  }
+
+  function setReadBackUI(isSpeaking) {
+    if (!el.readBack || !el.readBackLabel) return;
+    el.readBackLabel.textContent = isSpeaking ? 'Stop reading' : 'Read it back';
+    el.readBack.dataset.speaking = isSpeaking ? 'true' : 'false';
+  }
+
+  function stopReadBackUI() {
+    setReadBackUI(false);
+  }
+
+  function setPassageReadUI(isSpeaking) {
+    if (!el.passageRead || !el.passageReadLabel) return;
+    el.passageReadLabel.textContent = isSpeaking ? 'Stop reading' : 'Read to me';
+    el.passageRead.setAttribute('aria-pressed', isSpeaking ? 'true' : 'false');
+  }
+
+  function togglePassageRead() {
+    if (!activePassage) return;
+    if (speakingMode === 'passage') {
+      stopSpeaking();
+      return;
+    }
+    stopListening();
+    stopSpeaking();
+    speakingMode = 'passage';
+    setPassageReadUI(true);
+    const started = speakText(activePassage.story.text, {
+      rate: 0.9,
+      pitch: 1.02,
+      onend: () => {
+        if (speakingMode === 'passage') {
+          speakingMode = null;
+          setPassageReadUI(false);
+        }
+      },
+    });
+    if (!started) {
+      speakingMode = null;
+      setPassageReadUI(false);
+    }
+  }
+
+  function toggleReadBack() {
+    if (speakingMode === 'story') {
+      stopSpeaking();
+      return;
+    }
+    const text = el.storyInput.value.trim();
+    if (!text) return;
+    stopListening();
+    stopSpeaking();
+    speakingMode = 'story';
+    setReadBackUI(true);
+    const started = speakText(text, {
+      rate: 0.94,
+      pitch: 1.04,
+      onend: () => {
+        if (speakingMode === 'story') {
+          speakingMode = null;
+          setReadBackUI(false);
+        }
+      },
+    });
+    if (!started) {
+      speakingMode = null;
+      setReadBackUI(false);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Story UI                                                           */
+  /* ------------------------------------------------------------------ */
+
+  function clearStoryError() {
+    if (!el.storyError) return;
+    el.storyError.hidden = true;
+    el.storyError.textContent = '';
+    if (el.storyHelp) el.storyHelp.hidden = false;
+    el.storyInput.removeAttribute('aria-invalid');
+  }
+
+  function showStoryError(message) {
+    el.storyError.textContent = message;
+    el.storyError.hidden = false;
+    if (el.storyHelp) el.storyHelp.hidden = true;
+    el.storyInput.setAttribute('aria-invalid', 'true');
+  }
+
+  function syncStoryUI() {
+    if (!el.storyInput) return;
+    const words = countWords(el.storyInput.value);
+    el.wordCount.textContent = words === 1 ? '1 word' : words + ' words';
+    el.readBack.disabled = words === 0 || !synth;
+    el.readBack.hidden = !synth;
+    el.clearStory.disabled = words === 0;
+    if (words === 0 && speakingMode === 'story') stopSpeaking();
+    if (words === 0) setReadBackUI(false);
+  }
+
+  function abortListeningForManualEdit() {
+    clearRestartTimer();
+    micState = 'idle';
+    restarting = false;
+    sessionFinal = '';
+    interimText = '';
+    if (recognition) {
+      try { recognition.abort(); } catch (_error) { /* already stopped */ }
+    }
+    renderMicUI();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Book form                                                          */
+  /* ------------------------------------------------------------------ */
+
+  const HELP_NAME = 'The name on the cover is perfect.';
+  const HELP_PAGES = 'Use the page numbers in your book.';
+
+  function parsePage(value) {
+    const text = String(value == null ? '' : value).trim();
+    if (!/^\d+$/.test(text)) return null;
+    const number = Number(text);
+    if (!Number.isFinite(number) || number < 1 || number > 9999) return null;
+    return number;
+  }
+
+  function setHelpError(node, message) {
+    if (!node) return;
+    node.textContent = message;
+    node.classList.add('is-error');
+  }
+
+  function resetHelp(node, message) {
+    if (!node) return;
+    node.textContent = message;
+    node.classList.remove('is-error');
+  }
+
+  function clearBookErrors() {
+    el.bookName.removeAttribute('aria-invalid');
+    el.pageFrom.removeAttribute('aria-invalid');
+    el.pageTo.removeAttribute('aria-invalid');
+    resetHelp(el.bookNameHelp, HELP_NAME);
+    resetHelp(el.pagesHelp, HELP_PAGES);
+  }
+
+  function clearNameError() {
+    el.bookName.removeAttribute('aria-invalid');
+    resetHelp(el.bookNameHelp, HELP_NAME);
+  }
+
+  function clearPagesError() {
+    el.pageFrom.removeAttribute('aria-invalid');
+    el.pageTo.removeAttribute('aria-invalid');
+    resetHelp(el.pagesHelp, HELP_PAGES);
+  }
+
+  function updateSlip() {
+    const title = el.bookName.value.trim();
+    const author = el.bookAuthor.value.replace(/\s+/g, ' ').trim();
+    const from = parsePage(el.pageFrom.value);
+    const to = parsePage(el.pageTo.value);
+    el.slipTitle.textContent = title || 'Not named yet';
+    el.slipAuthor.textContent = author || 'Not added yet';
+
+    let pagesReady = false;
+    if (from !== null && to !== null && to >= from) {
+      const pages = to - from + 1;
+      el.slipPages.textContent = pagesLabel(from, to);
+      el.slipCount.hidden = false;
+      el.slipCount.textContent = pages + (pages === 1 ? ' page read' : ' pages read');
+      pagesReady = true;
+    } else if (from !== null && to === null) {
+      el.slipPages.textContent = 'Starts on page ' + from;
+      el.slipCount.hidden = true;
+    } else if (from === null && to !== null) {
+      el.slipPages.textContent = 'Ends on page ' + to;
+      el.slipCount.hidden = true;
+    } else {
+      el.slipPages.textContent = 'Not added yet';
+      el.slipCount.hidden = true;
+    }
+
+    const ready = pagesReady && title.length > 0;
+    el.slipStamp.textContent = ready ? 'Ready for Buddy' : 'Ready when you are';
+    el.slipStamp.classList.toggle('is-ready', ready);
+  }
+
+  function prepareBookScreen(shouldFocus) {
+    el.bookName.value = draft.book;
+    el.bookAuthor.value = draft.author;
+    el.pageFrom.value = draft.pageFrom;
+    el.pageTo.value = draft.pageTo;
+    clearBookErrors();
+    updateSlip();
+    if (shouldFocus) {
+      window.setTimeout(() => {
+        if (currentScreen === 'book') {
+          el.bookName.focus({ preventScroll: true });
+          const length = el.bookName.value.length;
+          try { el.bookName.setSelectionRange(length, length); } catch (_error) { /* not all inputs support selection */ }
+        }
+      }, 40);
+    }
+  }
+
+  function validateBook() {
+    clearBookErrors();
+    const book = el.bookName.value.replace(/\s+/g, ' ').trim();
+    const author = cleanText(el.bookAuthor.value, 60);
+    const from = parsePage(el.pageFrom.value);
+    const to = parsePage(el.pageTo.value);
+    let firstInvalid = null;
+    let orderError = false;
+
+    if (!book) {
+      el.bookName.setAttribute('aria-invalid', 'true');
+      setHelpError(el.bookNameHelp, 'Add the book title so Buddy knows what you read.');
+      firstInvalid = firstInvalid || el.bookName;
+    }
+
+    if (from === null) {
+      el.pageFrom.setAttribute('aria-invalid', 'true');
+      firstInvalid = firstInvalid || el.pageFrom;
+    }
+    if (to === null) {
+      el.pageTo.setAttribute('aria-invalid', 'true');
+      firstInvalid = firstInvalid || el.pageTo;
+    }
+    if (from !== null && to !== null && from > to) {
+      orderError = true;
+      el.pageFrom.setAttribute('aria-invalid', 'true');
+      el.pageTo.setAttribute('aria-invalid', 'true');
+      firstInvalid = firstInvalid || el.pageTo;
+    }
+
+    if (from === null || to === null) {
+      setHelpError(el.pagesHelp, 'Add the first and last page using numbers only.');
+    } else if (orderError) {
+      setHelpError(el.pagesHelp, 'The last page needs to be the same as or after the first page.');
+    }
+
+    if (firstInvalid) {
+      firstInvalid.focus({ preventScroll: false });
+      return null;
+    }
+    return { book, author, from, to };
+  }
+
+  function prepareTellScreen(shouldFocus) {
+    el.tellBook.textContent = draft.book;
+    el.tellPages.textContent = pagesLabel(draft.pageFrom, draft.pageTo);
+    abortRecognitionSilently();
+    micErrorText = '';
+    micState = 'idle';
+    baseText = draft.story;
+    sessionFinal = '';
+    interimText = '';
+    settingText = true;
+    el.storyInput.value = draft.story;
+    settingText = false;
+    clearStoryError();
+    stopSpeaking();
+    renderMicUI();
+    syncStoryUI();
+    if (shouldFocus) window.setTimeout(() => focusHeading('tell'), 0);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Story shelf and content                                            */
+  /* ------------------------------------------------------------------ */
+
+  const LEVEL_KEYS = ['easy', 'growing', 'stretch'];
+
+  function normaliseTitle(value) {
+    return String(value || '')
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[’']/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function estimateMinutes(words) {
+    return Math.max(1, Math.round(words / 110));
+  }
+
+  function sanitizeStory(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const title = cleanText(raw.title, 80);
+    const text = String(raw.text == null ? '' : raw.text)
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+      .slice(0, 12000);
+    if (title.length < 2 || text.length < 40) return null;
+    const rawQuestions = Array.isArray(raw.questions) ? raw.questions : [];
+    if (rawQuestions.length !== QUIZ_QUESTION_COUNT) return null;
+    const questions = rawQuestions.map(sanitizeQuizQuestion);
+    if (questions.some((question) => !question)) return null;
+    const prompts = new Set(questions.map((question) => question.prompt.toLowerCase()));
+    if (prompts.size !== QUIZ_QUESTION_COUNT) return null;
+    const level = LEVEL_KEYS.includes(raw.level) ? raw.level : 'growing';
+    const wordCount = clampInt(raw.wordCount, 1, 5000, countWords(text));
+    return {
+      id: cleanText(raw.id, 80) || 'story-' + makeId(),
+      title,
+      level,
+      levelLabel: cleanText(raw.levelLabel, 30) || levelLabel(level),
+      topic: cleanText(raw.topic, 30) || 'surprise',
+      wordCount,
+      minutes: clampInt(raw.minutes, 1, 60, estimateMinutes(wordCount)),
+      text,
+      sourceNote: cleanText(raw.sourceNote, 240) || 'An original story written for Reading Buddy.',
+      source: raw.source === 'ai' ? 'ai' : 'shelf',
+      questions: questions.map((question) => ({
+        prompt: question.prompt,
+        options: question.options,
+        answer: question.answer,
+        hint: question.hint,
+      })),
+    };
+  }
+
+  function sanitizeBookNotes(rawNotes) {
+    if (!Array.isArray(rawNotes)) return [];
+    const notes = [];
+    rawNotes.forEach((raw) => {
+      if (!raw || typeof raw !== 'object') return;
+      const title = cleanText(raw.title, 90);
+      const id = cleanText(raw.id, 60) || normaliseTitle(title).replace(/\s+/g, '-');
+      if (!title || !id) return;
+      const aliases = Array.isArray(raw.aliases)
+        ? raw.aliases.map((alias) => cleanText(alias, 90)).filter(Boolean)
+        : [];
+      const sections = [];
+      (Array.isArray(raw.sections) ? raw.sections : []).forEach((section) => {
+        if (!section || typeof section !== 'object') return;
+        const from = clampInt(section.from, 1, 9999, 0);
+        const to = clampInt(section.to, from, 9999, from);
+        if (!from || to < from) return;
+        const rawQuestions = Array.isArray(section.questions) ? section.questions : [];
+        if (rawQuestions.length !== QUIZ_QUESTION_COUNT) return;
+        const questions = rawQuestions.map(sanitizeQuizQuestion);
+        if (questions.some((question) => !question)) return;
+        sections.push({
+          from,
+          to,
+          label: cleanText(section.label, 160),
+          sourceNote: cleanText(section.sourceNote, 260),
+          questions: questions.map((question) => ({
+            prompt: question.prompt,
+            options: question.options,
+            answer: question.answer,
+            hint: question.hint,
+          })),
+        });
+      });
+      if (!sections.length) return;
+      sections.sort((a, b) => a.from - b.from);
+      notes.push({
+        id,
+        title,
+        author: cleanText(raw.author, 60),
+        aliases,
+        edition: cleanText(raw.edition, 300),
+        sections,
+      });
+    });
+    return notes;
+  }
+
+  function fetchStaticJson(url) {
+    return fetch(url).then((response) => {
+      if (!response.ok) throw new Error('Could not load ' + url);
+      return response.json();
+    });
+  }
+
+  function loadContent(force) {
+    if (contentPromise && !force) return contentPromise;
+    content.status = 'loading';
+    content.error = '';
+    renderLibrary();
+    contentPromise = Promise.all([
+      fetchStaticJson('./content/stories.json'),
+      fetchStaticJson('./content/book-notes.json'),
+    ])
+      .then(([storiesRaw, notesRaw]) => {
+        const rawStories = storiesRaw && Array.isArray(storiesRaw.stories) ? storiesRaw.stories : [];
+        const stories = rawStories.map(sanitizeStory).filter(Boolean);
+        if (!stories.length) throw new Error('The story shelf is empty.');
+        content.stories = stories;
+        content.notes = sanitizeBookNotes(notesRaw && notesRaw.notes);
+        content.status = 'ready';
+        renderLibrary();
+      })
+      .catch(() => {
+        content.status = 'error';
+        content.error = 'Buddy could not open the story shelf. Check the internet and try again.';
+        contentPromise = null;
+        renderLibrary();
+      });
+    return contentPromise;
+  }
+
+  let contentPromise = null;
+
+  function syncFilterButtons() {
+    if (!el.levelFilters) return;
+    Array.prototype.forEach.call(el.levelFilters.querySelectorAll('.filter'), (button) => {
+      const active = button.dataset.level === libraryFilter;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function renderLibrary() {
+    if (!el.storyList || !el.libraryStatus) return;
+    syncFilterButtons();
+    if (content.status === 'loading') {
+      el.storyList.replaceChildren();
+      el.libraryStatus.textContent = 'Loading stories…';
+      el.libraryStatus.classList.remove('is-error');
+      el.libraryRetry.hidden = true;
+      return;
+    }
+    if (content.status === 'error') {
+      el.storyList.replaceChildren();
+      el.libraryStatus.textContent = content.error || 'Buddy could not open the story shelf.';
+      el.libraryStatus.classList.add('is-error');
+      el.libraryRetry.hidden = false;
+      return;
+    }
+
+    const stories = libraryFilter === 'all'
+      ? content.stories
+      : content.stories.filter((story) => story.level === libraryFilter);
+    el.libraryStatus.classList.remove('is-error');
+    el.libraryRetry.hidden = true;
+    el.libraryStatus.textContent = stories.length === 0
+      ? 'No stories at this level yet. Try asking Buddy for a new one.'
+      : stories.length === 1
+        ? '1 story ready to read.'
+        : stories.length + ' stories ready to read.';
+
+    el.storyList.replaceChildren();
+    stories.forEach((story) => {
+      const item = makeNode('li', 'story-list__item');
+      const button = makeNode('button', 'story-card');
+      button.type = 'button';
+      button.dataset.storyId = story.id;
+      button.setAttribute('aria-label', 'Read ' + story.title + ', ' + story.levelLabel + ' level');
+
+      const top = makeNode('span', 'story-card__top');
+      const badge = makeNode('span', 'level-badge level-badge--' + story.level, story.levelLabel);
+      top.appendChild(badge);
+      if (story.source === 'ai') top.appendChild(makeNode('span', 'story-card__new', 'New from Buddy'));
+      const time = makeNode('span', 'story-card__time', story.minutes + ' min read');
+      top.appendChild(time);
+
+      button.appendChild(top);
+      button.appendChild(makeNode('span', 'story-card__title', story.title));
+      button.appendChild(makeNode('span', 'story-card__meta', formatNumber(story.wordCount) + ' words'));
+      button.appendChild(makeNode('span', 'story-card__go', 'Read this story'));
+      item.appendChild(button);
+      el.storyList.appendChild(item);
+    });
+  }
+
+  function openLibrary() {
+    stopSpeaking();
+    showScreen('library', { historyMode: 'push' });
+  }
+
+  function openStory(storyId) {
+    const story = content.stories.find((item) => item.id === storyId);
+    if (!story) return;
+    stopSpeaking();
+    activePassage = { story };
+    showScreen('passage', { historyMode: 'push' });
+  }
+
+  function renderPassage() {
+    if (!activePassage) return;
+    const story = activePassage.story;
+    el.passageTitle.textContent = story.title;
+    el.passageMeta.textContent = story.levelLabel + ' story, ' + formatNumber(story.wordCount) + ' words, about ' + story.minutes + (story.minutes === 1 ? ' minute' : ' minutes');
+    const paragraphs = story.text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+    el.passageText.replaceChildren();
+    paragraphs.forEach((paragraph) => el.passageText.appendChild(makeNode('p', '', paragraph)));
+    el.passageNote.textContent = story.sourceNote || '';
+    el.passageNote.hidden = !story.sourceNote;
+    el.passageRead.hidden = !synth;
+    setPassageReadUI(false);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Buddy API                                                          */
+  /* ------------------------------------------------------------------ */
+
+  async function requestJson(path, options) {
+    const opts = options || {};
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), opts.timeoutMs || 60000) : null;
+    let response;
+    try {
+      response = await fetch(API_BASE + path, {
+        method: opts.method || 'GET',
+        headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
+        body: opts.body,
+        signal: controller ? controller.signal : undefined,
+      });
+    } catch (error) {
+      if (timer !== null) window.clearTimeout(timer);
+      if (error && error.name === 'AbortError') {
+        throw new Error('Buddy took too long to answer. Please try again.');
+      }
+      throw new Error('Buddy could not reach the story server. Check the internet and try again.');
+    }
+    if (timer !== null) window.clearTimeout(timer);
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (_error) {
+      data = null;
+    }
+    if (!response.ok || !data || data.ok === false) {
+      const message = data && data.error && data.error.message
+        ? data.error.message
+        : 'Buddy could not answer just now. Please try again.';
+      throw new Error(message);
+    }
+    return data;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Seed book matching                                                 */
+  /* ------------------------------------------------------------------ */
+
+  function findBookNote(title) {
+    const key = normaliseTitle(title);
+    if (!key) return null;
+    const keyNoThe = key.replace(/^the /, '');
+    return content.notes.find((note) => {
+      const names = [note.title].concat(note.aliases || []).map(normaliseTitle).filter(Boolean);
+      return names.some((name) => name === key || name.replace(/^the /, '') === keyNoThe);
+    }) || null;
+  }
+
+  function buildSeededQuestions(sections) {
+    const ordered = sections.slice().sort((a, b) => a.from - b.from);
+    const picked = [];
+    let round = 0;
+    while (picked.length < QUIZ_QUESTION_COUNT && round < QUIZ_QUESTION_COUNT) {
+      let addedThisRound = false;
+      for (const section of ordered) {
+        if (picked.length >= QUIZ_QUESTION_COUNT) break;
+        if (round < section.questions.length) {
+          picked.push({ section, raw: section.questions[round] });
+          addedThisRound = true;
+        }
+      }
+      if (!addedThisRound) break;
+      round += 1;
+    }
+    return picked.length === QUIZ_QUESTION_COUNT ? picked : null;
+  }
+
+  function seededSourceNote(note, picked) {
+    const ranges = [];
+    picked.forEach((item) => {
+      const label = 'pages ' + item.section.from + ' to ' + item.section.to;
+      if (!ranges.includes(label)) ranges.push(label);
+    });
+    const noteText = 'Checked against the shelf copy of ' + note.title + ': ' + ranges.join(', ') + '.';
+    return (note.edition ? noteText + ' ' + note.edition : noteText).slice(0, 320);
+  }
+
+  function hashText(text) {
+    let hash = 2166136261;
+    const value = String(text || '');
+    for (let i = 0; i < value.length; i += 1) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  function seededRandom(seed) {
+    let state = seed >>> 0;
+    return function next() {
+      state += 0x6d2b79f5;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffleQuestionOptions(question, seedText) {
+    const copy = {
+      prompt: cleanText(question.prompt, 160),
+      options: question.options.map((option) => cleanText(option, 110)),
+      answer: Number(question.answer),
+      hint: cleanText(question.hint, 240) || 'Look back at what you read.',
+    };
+    const correctText = copy.options[copy.answer];
+    const order = copy.options.map((_, index) => index);
+    const random = seededRandom(hashText(seedText + '|' + copy.prompt));
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      const swap = order[i];
+      order[i] = order[j];
+      order[j] = swap;
+    }
+    const shuffled = order.map((index) => copy.options[index]);
+    copy.options = shuffled;
+    copy.answer = shuffled.indexOf(correctText);
+    return copy;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Quiz                                                               */
+  /* ------------------------------------------------------------------ */
+
+  function resetQuizState() {
+    quizIndex = 0;
+    quizAnswers = [null, null, null];
+  }
+
+  function startQuizFromStory(story) {
+    stopSpeaking();
+    activeQuiz = {
+      kind: 'story',
+      book: story.title,
+      level: story.level,
+      levelLabel: story.levelLabel,
+      topic: story.topic,
+      wordCount: story.wordCount,
+      credit: STORY_CREDIT,
+      sourceNote: story.sourceNote || '',
+      sources: [],
+      questions: story.questions.map((question, index) => shuffleQuestionOptions(question, 'story|' + story.id + '|' + index)),
+    };
+    resetQuizState();
+    showScreen('quiz', { historyMode: 'push' });
+  }
+
+  function startOwnBookQuiz(input, extras) {
+    stopSpeaking();
+    const pages = input.to - input.from + 1;
+    activeQuiz = {
+      kind: 'book',
+      book: input.book,
+      author: input.author || '',
+      pageFrom: input.from,
+      pageTo: input.to,
+      pages,
+      credit: pages,
+      sourceNote: extras.sourceNote || '',
+      sources: sanitizeSources(extras.sources),
+      questions: extras.questions,
+    };
+    resetQuizState();
+    showScreen('quiz', { historyMode: 'push' });
+  }
+
+  function startQuizFromLookup(data) {
+    if (!lookupContext) return;
+    const context = lookupContext;
+    const rawQuestions = Array.isArray(data.questions) ? data.questions : [];
+    if (rawQuestions.length !== QUIZ_QUESTION_COUNT) {
+      context.state = 'result';
+      context.reason = 'not-verified';
+      context.message = 'Buddy could not make three fair questions for those pages.';
+      renderLookupState();
+      return;
+    }
+    const questions = [];
+    for (let i = 0; i < rawQuestions.length; i += 1) {
+      const cleaned = sanitizeQuizQuestion(rawQuestions[i]);
+      if (!cleaned) {
+        context.state = 'result';
+        context.reason = 'not-verified';
+        context.message = 'Buddy could not make three fair questions for those pages.';
+        renderLookupState();
+        return;
+      }
+      questions.push(shuffleQuestionOptions(cleaned, 'web|' + context.title + '|' + context.pageFrom + '-' + context.pageTo + '|' + i));
+    }
+    lookupBusy = false;
+    stopLookupProgress();
+    startOwnBookQuiz({
+      book: context.title,
+      author: context.author || '',
+      from: context.pageFrom,
+      to: context.pageTo,
+    }, {
+      questions,
+      sourceNote: cleanText(data.sourceNote, 320) || 'Buddy checked web sources for these pages.',
+      sources: data.sources,
+    });
+  }
+
+  function updateQuizDots() {
+    if (!el.quizDots || !activeQuiz) return;
+    Array.prototype.forEach.call(el.quizDots.children, (dot, index) => {
+      const answered = quizAnswers[index] !== null;
+      dot.classList.toggle('is-current', index === quizIndex);
+      dot.classList.toggle('is-done', answered);
+      dot.classList.toggle('is-right', answered && quizAnswers[index] === activeQuiz.questions[index].answer);
+      dot.classList.toggle('is-wrong', answered && quizAnswers[index] !== activeQuiz.questions[index].answer);
+    });
+  }
+
+  function renderQuizQuestion(shouldFocus) {
+    if (!activeQuiz) return;
+    const question = activeQuiz.questions[quizIndex];
+    if (!question) return;
+    const total = activeQuiz.questions.length;
+    const chosen = quizAnswers[quizIndex];
+
+    el.quizMeta.textContent = 'Question ' + (quizIndex + 1) + ' of ' + total;
+    el.quizSource.textContent = activeQuiz.kind === 'story'
+      ? 'From “' + activeQuiz.book + '”, a ' + (activeQuiz.levelLabel || levelLabel(activeQuiz.level)) + ' story.'
+      : activeQuiz.book + (activeQuiz.author ? ' by ' + activeQuiz.author : '') + ', ' + pagesLabel(activeQuiz.pageFrom, activeQuiz.pageTo) + '.';
+    el.quizPrompt.textContent = question.prompt;
+    el.quizExit.textContent = activeQuiz.kind === 'story' ? 'Back to stories' : 'Back to home';
+    updateQuizDots();
+
+    el.quizOptions.replaceChildren();
+    question.options.forEach((option, index) => {
+      const button = makeNode('button', 'quiz-option');
+      button.type = 'button';
+      button.dataset.index = String(index);
+      const mark = makeNode('span', 'quiz-option__mark', String.fromCharCode(65 + index));
+      mark.setAttribute('aria-hidden', 'true');
+      button.appendChild(mark);
+      button.appendChild(makeNode('span', 'quiz-option__text', option));
+
+      if (chosen !== null) {
+        button.disabled = true;
+        if (index === question.answer) button.classList.add('is-correct');
+        else if (index === chosen) button.classList.add('is-wrong');
+        else button.classList.add('is-muted');
+        if (index === chosen) button.setAttribute('aria-pressed', 'true');
+      }
+      el.quizOptions.appendChild(button);
+    });
+
+    if (chosen === null) {
+      el.quizFeedback.hidden = true;
+      el.quizFeedback.classList.remove('is-correct', 'is-wrong');
+      el.quizNext.hidden = true;
+    } else {
+      const right = chosen === question.answer;
+      el.quizFeedback.hidden = false;
+      el.quizFeedback.classList.toggle('is-correct', right);
+      el.quizFeedback.classList.toggle('is-wrong', !right);
+      el.quizFeedbackTitle.textContent = right ? 'That’s right!' : 'Not quite.';
+      el.quizFeedbackText.textContent = right
+        ? question.hint
+        : 'The answer is “' + question.options[question.answer] + '”. ' + question.hint;
+      el.quizNext.hidden = false;
+      el.quizNextLabel.textContent = quizIndex === total - 1 ? 'See my score' : 'Next question';
+    }
+
+    if (shouldFocus) {
+      window.setTimeout(() => {
+        if (currentScreen === 'quiz' && el.quizPrompt) el.quizPrompt.focus({ preventScroll: true });
+      }, 0);
+    }
+  }
+
+  function chooseQuizAnswer(index) {
+    if (!activeQuiz) return;
+    if (quizAnswers[quizIndex] !== null) return;
+    const question = activeQuiz.questions[quizIndex];
+    if (!question || !Number.isInteger(index) || index < 0 || index >= question.options.length) return;
+    quizAnswers[quizIndex] = index;
+    renderQuizQuestion(false);
+    if (el.quizFeedback) {
+      el.quizFeedback.setAttribute('tabindex', '-1');
+      window.setTimeout(() => {
+        if (currentScreen === 'quiz' && el.quizFeedback && !el.quizFeedback.hidden) el.quizFeedback.focus({ preventScroll: true });
+      }, 0);
+    }
+  }
+
+  function finishQuiz() {
+    if (!activeQuiz) return;
+    const total = activeQuiz.questions.length;
+    if (quizAnswers.some((answer) => answer === null)) return;
+    const questions = activeQuiz.questions.map((question, index) => ({
+      prompt: question.prompt,
+      options: question.options.slice(),
+      answer: question.answer,
+      hint: question.hint,
+      chosen: quizAnswers[index],
+      correct: quizAnswers[index] === question.answer,
+    }));
+    const correct = questions.filter((question) => question.correct).length;
+    const score = quizScore(correct);
+    const bonus = correct === total ? 5 : 0;
+    const points = 10 + activeQuiz.credit + score * 5 + bonus;
+    const base = {
+      id: makeId(),
+      createdAt: new Date().toISOString(),
+      kind: activeQuiz.kind,
+      book: activeQuiz.book,
+      questions,
+      correct,
+      score,
+      breakdown: { answers: correct * 3, finishing: 1 },
+      bonus,
+      credit: activeQuiz.credit,
+      points,
+      feedback: quizFeedback(correct),
+      sourceNote: activeQuiz.sourceNote || '',
+      sources: activeQuiz.sources || [],
+    };
+    let session;
+    if (activeQuiz.kind === 'story') {
+      session = Object.assign(base, {
+        level: activeQuiz.level,
+        levelLabel: activeQuiz.levelLabel || levelLabel(activeQuiz.level),
+        topic: activeQuiz.topic || 'surprise',
+        wordCount: activeQuiz.wordCount || 0,
+        pages: 0,
+      });
+    } else {
+      session = Object.assign(base, {
+        author: activeQuiz.author || '',
+        pageFrom: activeQuiz.pageFrom,
+        pageTo: activeQuiz.pageTo,
+        pages: activeQuiz.pages,
+      });
+    }
+
+    sessions.push(session);
+    persistState();
+    lastResult = session;
+    activeQuiz = null;
+    draft = emptyDraft();
+    saveDraft();
+    resetQuizState();
+    updateStats();
+    showScreen('done', { historyMode: 'replace', celebrate: true });
+  }
+
+  function advanceQuiz() {
+    if (!activeQuiz) return;
+    if (quizIndex < activeQuiz.questions.length - 1) {
+      quizIndex += 1;
+      renderQuizQuestion(true);
+    } else {
+      finishQuiz();
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Looking up a real book                                             */
+  /* ------------------------------------------------------------------ */
+
+  const LOOKUP_MESSAGES = [
+    'Buddy is checking what happens on those pages.',
+    'Buddy is searching for a summary of this book.',
+    'Buddy is comparing the pages with what it found.',
+    'Buddy is writing questions just for you.',
+  ];
+
+  function startLookupProgress() {
+    stopLookupProgress();
+    let step = 0;
+    if (el.lookupStatus) el.lookupStatus.textContent = LOOKUP_MESSAGES[0];
+    lookupProgressTimer = window.setInterval(() => {
+      step = (step + 1) % LOOKUP_MESSAGES.length;
+      if (el.lookupStatus) el.lookupStatus.textContent = LOOKUP_MESSAGES[step];
+    }, 2800);
+  }
+
+  function stopLookupProgress() {
+    if (lookupProgressTimer !== null) {
+      window.clearInterval(lookupProgressTimer);
+      lookupProgressTimer = null;
+    }
+  }
+
+  function lookupBookLine(context) {
+    return context.title + (context.author ? ' by ' + context.author : '') + ', ' + pagesLabel(context.pageFrom, context.pageTo);
+  }
+
+  function renderLookupState() {
+    if (!lookupContext) return;
+    const context = lookupContext;
+    const loading = context.state === 'loading' || context.state === 'idle' || context.state === 'found';
+    el.lookupLoading.hidden = !loading;
+    el.lookupResult.hidden = loading;
+    el.lookupBook.textContent = lookupBookLine(context);
+    el.lookupResultBook.textContent = lookupBookLine(context);
+    if (loading) {
+      if (context.state === 'idle') el.lookupStatus.textContent = LOOKUP_MESSAGES[0];
+      return;
+    }
+    el.lookupFallbackTitle.textContent = context.reason === 'not-verified'
+      ? 'Buddy could not confirm those pages'
+      : 'Buddy could not check those pages';
+    el.lookupMessage.textContent = context.message || 'Buddy could not check those pages right now.';
+
+    const note = findBookNote(context.title);
+    if (note) {
+      el.lookupEdition.textContent = note.edition;
+      el.lookupEdition.hidden = !note.edition;
+      el.lookupRanges.replaceChildren();
+      note.sections.forEach((section) => {
+        const item = document.createElement('li');
+        item.textContent = 'Pages ' + section.from + ' to ' + section.to + (section.label ? ': ' + section.label : '');
+        el.lookupRanges.appendChild(item);
+      });
+      el.lookupRanges.hidden = note.sections.length === 0;
+    } else {
+      el.lookupEdition.hidden = true;
+      el.lookupRanges.hidden = true;
+      el.lookupRanges.replaceChildren();
+    }
+  }
+
+  function beginLookup(context) {
+    lookupContext = context;
+    showScreen('lookup', { historyMode: 'push' });
+    runLookup(context);
+  }
+
+  async function runLookup(context) {
+    if (!context) return;
+    if (lookupMessageTimer !== null) {
+      window.clearTimeout(lookupMessageTimer);
+      lookupMessageTimer = null;
+    }
+    lookupBusy = true;
+    context.state = 'loading';
+    context.message = '';
+    context.reason = '';
+    renderLookupState();
+    startLookupProgress();
+    const token = ++lookupToken;
+    try {
+      const response = await requestJson('/api/questions', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: context.title,
+          author: context.author || '',
+          pageFrom: context.pageFrom,
+          pageTo: context.pageTo,
+        }),
+        timeoutMs: 90000,
+      });
+      if (token !== lookupToken || context !== lookupContext) return;
+      stopLookupProgress();
+      lookupBusy = false;
+      if (response.found && response.data && Array.isArray(response.data.questions)) {
+        context.state = 'found';
+        context.data = response.data;
+        if (currentScreen === 'lookup') startQuizFromLookup(response.data);
+        return;
+      }
+      context.state = 'result';
+      context.reason = response.reason || 'not-verified';
+      context.message = response.message || 'Buddy could not confirm what happens on those exact pages.';
+      renderLookupState();
+    } catch (error) {
+      if (token !== lookupToken || context !== lookupContext) return;
+      stopLookupProgress();
+      lookupBusy = false;
+      context.state = 'result';
+      context.reason = 'error';
+      context.message = error && error.message
+        ? error.message
+        : 'Buddy could not check those pages right now. Please try again.';
+      renderLookupState();
+    }
+  }
+
+  function lookupRetell() {
+    if (!lookupContext) return;
+    draft.book = lookupContext.title;
+    draft.author = lookupContext.author || '';
+    draft.pageFrom = String(lookupContext.pageFrom);
+    draft.pageTo = String(lookupContext.pageTo);
+    saveDraft();
+    showScreen('tell', { historyMode: 'push' });
+  }
+
+  function retryLookup() {
+    if (!lookupContext || lookupBusy) return;
+    runLookup(lookupContext);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  New story from Buddy                                               */
+  /* ------------------------------------------------------------------ */
+
+  async function generateStory(event) {
+    if (event) event.preventDefault();
+    if (generatingStory) return;
+    const level = LEVEL_KEYS.includes(el.newStoryLevel.value) ? el.newStoryLevel.value : 'growing';
+    const topic = cleanText(el.newStoryTopic.value, 30) || 'surprise';
+    generatingStory = true;
+    el.newStorySubmit.disabled = true;
+    el.newStorySubmit.setAttribute('aria-busy', 'true');
+    el.newStoryStatus.classList.remove('is-error');
+    el.newStoryStatus.textContent = 'Buddy is writing your story…';
+    try {
+      const response = await requestJson('/api/story', {
+        method: 'POST',
+        body: JSON.stringify({ level, topic }),
+        timeoutMs: 90000,
+      });
+      const story = sanitizeStory(Object.assign({}, response.data, { source: 'ai' }));
+      if (!story) throw new Error('Buddy’s new story did not come out quite right. Please try again.');
+      content.stories.unshift(story);
+      generatingStory = false;
+      el.newStorySubmit.disabled = false;
+      el.newStorySubmit.removeAttribute('aria-busy');
+      el.newStoryStatus.textContent = 'Buddy wrote a new story for you.';
+      libraryFilter = 'all';
+      syncFilterButtons();
+      openStory(story.id);
+    } catch (error) {
+      generatingStory = false;
+      el.newStorySubmit.disabled = false;
+      el.newStorySubmit.removeAttribute('aria-busy');
+      el.newStoryStatus.textContent = error && error.message
+        ? error.message
+        : 'Buddy could not write a story right now. Please try again.';
+      el.newStoryStatus.classList.add('is-error');
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Done screen and celebration                                        */
+  /* ------------------------------------------------------------------ */
+
+  function renderDone(session) {
+    if (!session) return;
+    const quiz = session.kind === 'story' || session.kind === 'book';
+    el.doneScore.textContent = String(session.score);
+    el.doneBookTitle.textContent = session.book;
+    el.doneFeedback.textContent = session.feedback;
+    el.donePoints.textContent = '+' + formatNumber(session.points);
+    const all = totals();
+    el.donePointsAll.textContent = pointsText(all.points);
+
+    const rows = [
+      { row: $('b-row-1'), label: $('b-label-1'), value: $('b-value-1') },
+      { row: $('b-row-2'), label: $('b-label-2'), value: $('b-value-2') },
+      { row: $('b-row-3'), label: $('b-label-3'), value: $('b-value-3') },
+    ];
+
+    if (quiz) {
+      rows[0].row.hidden = false;
+      rows[0].label.textContent = 'Questions right';
+      rows[0].value.textContent = session.correct + '/' + QUIZ_QUESTION_COUNT;
+      rows[1].row.hidden = false;
+      rows[1].label.textContent = 'Finishing';
+      rows[1].value.textContent = '1/1';
+      rows[2].row.hidden = true;
+
+      if (session.kind === 'story') {
+        el.donePages.textContent = session.levelLabel + ' story, ' + formatNumber(session.wordCount) + ' words';
+        el.pPagesLabel.textContent = 'Story length';
+      } else {
+        el.donePages.textContent = pagesLabel(session.pageFrom, session.pageTo);
+        el.pPagesLabel.textContent = 'Pages read';
+      }
+      el.pPages.textContent = '+' + formatNumber(session.credit);
+      el.pScoreLabel.textContent = 'Quiz score';
+      el.pScore.textContent = '+' + formatNumber(session.score * 5);
+      el.pBonusRow.hidden = !session.bonus;
+      el.pBonusLabel.textContent = 'Perfect score bonus';
+      el.pBonus.textContent = '+' + formatNumber(session.bonus);
+
+      el.doneDetailsSummary.textContent = 'See my answers';
+      el.doneDetailsBody.replaceChildren();
+      if (session.sourceNote) {
+        el.doneDetailsBody.appendChild(makeNode('p', 'done-source', session.sourceNote));
+      }
+      const review = makeNode('ol', 'answer-review');
+      session.questions.forEach((question) => {
+        const item = makeNode('li', 'answer-review__item ' + (question.correct ? 'is-right' : 'is-wrong'));
+        item.appendChild(makeNode('p', 'answer-review__prompt', question.prompt));
+        const given = makeNode('p', 'answer-review__line');
+        given.appendChild(makeNode('span', '', 'Your answer: '));
+        given.appendChild(makeNode('strong', '', question.options[question.chosen]));
+        item.appendChild(given);
+        if (!question.correct) {
+          const right = makeNode('p', 'answer-review__line');
+          right.appendChild(makeNode('span', '', 'Correct answer: '));
+          right.appendChild(makeNode('strong', '', question.options[question.answer]));
+          item.appendChild(right);
+        }
+        review.appendChild(item);
+      });
+      el.doneDetailsBody.appendChild(review);
+      el.readAnotherLabel.textContent = session.kind === 'story' ? 'Read another story' : 'Read another book';
+    } else {
+      rows[0].row.hidden = false;
+      rows[0].label.textContent = 'Told the story';
+      rows[0].value.textContent = session.breakdown.telling + '/4';
+      rows[1].row.hidden = false;
+      rows[1].label.textContent = 'Story clues';
+      rows[1].value.textContent = session.breakdown.clues + '/4';
+      rows[2].row.hidden = false;
+      rows[2].label.textContent = 'Pages read';
+      rows[2].value.textContent = session.breakdown.finishing + '/2';
+
+      el.donePages.textContent = pagesLabel(session.pageFrom, session.pageTo);
+      el.pPagesLabel.textContent = 'Pages read';
+      el.pPages.textContent = '+' + formatNumber(session.pages);
+      el.pScoreLabel.textContent = 'Story score';
+      el.pScore.textContent = '+' + formatNumber(session.score * 5);
+      el.pBonusRow.hidden = !session.bonus;
+      el.pBonusLabel.textContent = 'Story clues bonus';
+      el.pBonus.textContent = '+' + formatNumber(session.bonus);
+
+      el.doneDetailsSummary.textContent = 'See what I told Buddy';
+      el.doneDetailsBody.replaceChildren();
+      el.doneDetailsBody.appendChild(makeNode('p', 'retell-text', session.transcript));
+      el.readAnotherLabel.textContent = 'Read another book';
+    }
+    if (el.doneDetails) el.doneDetails.open = false;
+  }
+
+  function celebrationSpeech(session) {
+    return 'Well done! You scored ' + session.score + ' out of 10 and earned ' + pointsText(session.points) + '. ' + session.feedback;
+  }
+
+  function speakCelebration(session, shouldAnnounce) {
+    if (!synth || !session) return;
+    stopSpeaking();
+    speakingMode = 'celebration';
+    const message = celebrationSpeech(session);
+    const started = speakText(message, {
+      rate: 0.93,
+      pitch: 1.05,
+      onend: () => {
+        if (speakingMode === 'celebration') speakingMode = null;
+      },
+    });
+    if (!started) speakingMode = null;
+    if (shouldAnnounce) el.appStatus.textContent = message;
+  }
+
+  function launchConfetti() {
+    if (!el.confetti) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const colors = ['pear', 'coral', 'blue', 'mint', 'paper'];
+    el.confetti.replaceChildren();
+    for (let i = 0; i < 38; i += 1) {
+      const bit = document.createElement('span');
+      bit.className = 'confetti__bit confetti__bit--' + colors[i % colors.length];
+      bit.style.setProperty('--x', (Math.random() * 100).toFixed(2) + '%');
+      bit.style.setProperty('--w', (8 + Math.floor(Math.random() * 8)) + 'px');
+      bit.style.setProperty('--h', (10 + Math.floor(Math.random() * 12)) + 'px');
+      bit.style.setProperty('--r', i % 4 === 0 ? '50%' : '2px');
+      bit.style.setProperty('--drift', Math.round((Math.random() - 0.5) * 240) + 'px');
+      bit.style.setProperty('--spin', Math.round((Math.random() - 0.5) * 900) + 'deg');
+      bit.style.setProperty('--dur', (2.4 + Math.random() * 1.4).toFixed(2) + 's');
+      bit.style.setProperty('--delay', (Math.random() * 0.35).toFixed(2) + 's');
+      el.confetti.appendChild(bit);
+    }
+    window.setTimeout(() => {
+      if (el.confetti) el.confetti.replaceChildren();
+    }, 4700);
+  }
+
+  function startCelebration(session) {
+    launchConfetti();
+    speakCelebration(session, true);
+  }
+
+  function finishReading() {
+    clearStoryError();
+    const text = el.storyInput.value.trim();
+    if (countWords(text) === 0) {
+      showStoryError('Tell Buddy a little about the book first, or type your story in the box.');
+      el.storyInput.focus({ preventScroll: false });
+      return;
+    }
+
+    stopListening();
+    stopSpeaking();
+
+    const result = evaluateReading({
+      book: draft.book,
+      pageFrom: draft.pageFrom,
+      pageTo: draft.pageTo,
+      text,
+    });
+    const session = Object.assign(
+      {
+        id: makeId(),
+        createdAt: new Date().toISOString(),
+        kind: 'retell',
+      },
+      result
+    );
+
+    sessions.push(session);
+    persistState();
+    lastResult = session;
+    draft = emptyDraft();
+    saveDraft();
+    updateStats();
+    showScreen('done', { historyMode: 'replace', celebrate: true });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Reading log                                                        */
+  /* ------------------------------------------------------------------ */
+
+  function makeNode(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderLog() {
+    if (!el.logBody) return;
+    el.logBody.replaceChildren();
+    const all = totals();
+    el.logSummary.textContent = all.books === 0
+      ? 'No books logged yet'
+      : formatNumber(all.books) + (all.books === 1 ? ' book logged' : ' books logged');
+
+    if (!sessions.length) {
+      const empty = document.createElement('div');
+      empty.className = 'log-empty';
+      empty.innerHTML =
+        '<svg class="log-empty__mark" viewBox="0 0 120 120" aria-hidden="true"><use href="#buddy-face-art"/></svg>' +
+        '<p class="log-empty__title">No books here yet.</p>' +
+        '<p>Your first story will land here when you finish a story or tell Buddy about your book.</p>' +
+        '<button class="btn btn--stock btn--small" type="button" data-action="start-first">Start my first book</button>';
+      el.logBody.appendChild(empty);
+    } else {
+      const list = makeNode('ol', 'log-list');
+      list.setAttribute('aria-label', 'Books you have logged');
+      const ordered = sessions.slice().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      ordered.forEach((session) => {
+        const item = makeNode('li', 'log-entry');
+        const top = makeNode('div', 'log-entry__top');
+        top.appendChild(makeNode('h3', 'log-entry__title', session.book));
+        const points = makeNode('p', 'log-entry__points');
+        points.appendChild(makeNode('span', 'num', '+' + formatNumber(session.points)));
+        points.appendChild(document.createTextNode(' points'));
+        top.appendChild(points);
+        item.appendChild(top);
+
+        const meta = makeNode('p', 'log-entry__meta');
+        const time = makeNode('time', '', formatDate(session.createdAt));
+        time.dateTime = session.createdAt;
+        meta.appendChild(time);
+        if (session.kind === 'story') meta.appendChild(makeNode('span', '', 'Story'));
+        else if (session.kind === 'book') meta.appendChild(makeNode('span', '', pagesLabel(session.pageFrom, session.pageTo)));
+        else meta.appendChild(makeNode('span', '', pagesLabel(session.pageFrom, session.pageTo)));
+        if (session.kind === 'story' || session.kind === 'book') {
+          meta.appendChild(makeNode('span', '', 'Questions ' + session.correct + '/' + QUIZ_QUESTION_COUNT));
+        }
+        meta.appendChild(makeNode('span', '', 'Score ' + session.score + '/10'));
+        item.appendChild(meta);
+
+        if (session.kind === 'story' || session.kind === 'book') {
+          item.appendChild(makeNode('p', 'log-entry__story', session.correct + ' of ' + QUIZ_QUESTION_COUNT + ' questions right. ' + session.feedback));
+        } else {
+          item.appendChild(makeNode('p', 'log-entry__story', session.transcript));
+        }
+        list.appendChild(item);
+      });
+      el.logBody.appendChild(list);
+    }
+
+    el.exportLog.disabled = sessions.length === 0;
+    el.clearLog.disabled = sessions.length === 0;
+  }
+
+  function openLog() {
+    stopListening();
+    stopSpeaking();
+    renderLog();
+    if (el.logDialog && !el.logDialog.open) {
+      if (typeof el.logDialog.showModal === 'function') el.logDialog.showModal();
+      else el.logDialog.setAttribute('open', '');
+    }
+  }
+
+  function closeLog() {
+    if (!el.logDialog) return;
+    if (el.logDialog.open) el.logDialog.close();
+    else el.logDialog.removeAttribute('open');
+  }
+
+  function exportLog() {
+    if (!sessions.length) return;
+    const all = totals();
+    const payload = {
+      app: 'Reading Buddy',
+      exportedAt: new Date().toISOString(),
+      totalPoints: all.points,
+      booksLogged: all.books,
+      sessions: sessions.slice().sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'reading-buddy-log-' + localDateKey(new Date()) + '.json';
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    el.appStatus.textContent = 'Reading log exported.';
+  }
+
+  function clearAllProgress() {
+    sessions = [];
+    lastResult = null;
+    draft = emptyDraft();
+    activeQuiz = null;
+    activePassage = null;
+    lookupContext = null;
+    lookupToken += 1;
+    lookupBusy = false;
+    stopLookupProgress();
+    resetQuizState();
+    saveDraft();
+    persistState();
+    updateStats();
+    renderLog();
+    if (el.confirmDialog && el.confirmDialog.open) el.confirmDialog.close();
+    closeLog();
+    showScreen('home', { historyMode: 'push' });
+    el.appStatus.textContent = 'All reading progress cleared.';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Screen routing                                                     */
+  /* ------------------------------------------------------------------ */
+
+  const TITLES = {
+    home: 'Reading Buddy | Read, answer, and collect points',
+    library: 'Pick something to read | Reading Buddy',
+    passage: 'Read a story | Reading Buddy',
+    quiz: 'What do you remember? | Reading Buddy',
+    lookup: 'Looking up your book | Reading Buddy',
+    book: 'What did you read? | Reading Buddy',
+    tell: 'Tell Buddy what happened | Reading Buddy',
+    done: 'Well done! | Reading Buddy',
+  };
+
+  function currentHashScreen() {
+    return String(window.location.hash || '').replace(/^#/, '');
+  }
+
+  function draftIsReady() {
+    const from = parsePage(draft.pageFrom);
+    const to = parsePage(draft.pageTo);
+    return Boolean(draft.book.trim()) && from !== null && to !== null && to >= from;
+  }
+
+  function configureSteps(screen) {
+    if (!el.steps) return;
+    const quizFlow = screen === 'passage'
+      || screen === 'quiz'
+      || (screen === 'done' && lastResult && (lastResult.kind === 'story' || lastResult.kind === 'book'));
+    const order = quizFlow ? ['passage', 'quiz', 'done'] : ['book', 'tell', 'done'];
+    const labels = quizFlow ? ['Read', 'Questions', 'Well done'] : ['Book', 'Tell Buddy', 'Well done'];
+    const activeIndex = order.indexOf(screen);
+    el.stepNames.forEach((node, index) => {
+      if (node) node.textContent = labels[index];
+    });
+    Array.prototype.forEach.call(el.steps.children, (item, index) => {
+      const isCurrent = index === activeIndex;
+      const isDone = activeIndex > index;
+      item.classList.toggle('is-current', isCurrent);
+      item.classList.toggle('is-done', isDone);
+      if (isCurrent) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+    });
+  }
+
+  function focusHeading(screen) {
+    const section = el.screens[screen];
+    const heading = section ? section.querySelector('h1') : null;
+    if (heading && !heading.closest('[hidden]')) heading.focus({ preventScroll: true });
+  }
+
+  function showScreen(screen, options) {
+    const opts = options || {};
+    const historyMode = opts.historyMode || 'none';
+    const celebrate = Boolean(opts.celebrate);
+    if (!SCREENS.includes(screen)) screen = 'home';
+
+    if (screen !== 'tell') stopListening();
+    stopSpeaking();
+    if (screen !== 'lookup') stopLookupProgress();
+    if (screen !== 'lookup' && lookupBusy) {
+      lookupToken += 1;
+      lookupBusy = false;
+      if (lookupContext) {
+        lookupContext.state = 'result';
+        lookupContext.reason = 'stopped';
+        lookupContext.message = 'Buddy stopped checking those pages. Tap try again when you are ready.';
+      }
+    }
+    if (screen !== 'done' && el.confetti) el.confetti.replaceChildren();
+
+    if (screen === 'passage' && !activePassage) screen = 'library';
+    if (screen === 'quiz' && !activeQuiz) screen = 'library';
+    if (screen === 'lookup' && !lookupContext) screen = 'home';
+    if (screen === 'done' && !lastResult) screen = 'home';
+
+    SCREENS.forEach((name) => {
+      const section = el.screens[name];
+      if (section) section.hidden = name !== screen;
+    });
+    configureSteps(screen);
+    if (el.steps) el.steps.hidden = screen === 'home' || screen === 'library' || screen === 'lookup';
+    document.body.dataset.screen = screen;
+    document.title = TITLES[screen];
+
+    if (historyMode === 'push') {
+      if (currentScreen !== screen || currentHashScreen() !== screen) {
+        window.history.pushState({ screen }, '', '#' + screen);
+      }
+    } else if (historyMode === 'replace' || (historyMode === 'ensure' && currentHashScreen() !== screen)) {
+      window.history.replaceState({ screen }, '', '#' + screen);
+    }
+
+    currentScreen = screen;
+    window.scrollTo(0, 0);
+
+    if (screen === 'home') {
+      updateStats();
+      if (opts.focus !== false) window.setTimeout(() => focusHeading('home'), 0);
+    } else if (screen === 'library') {
+      if (content.status === 'error') loadContent();
+      renderLibrary();
+      if (opts.focus !== false) window.setTimeout(() => focusHeading('library'), 0);
+    } else if (screen === 'passage') {
+      renderPassage();
+      if (opts.focus !== false) window.setTimeout(() => focusHeading('passage'), 0);
+    } else if (screen === 'quiz') {
+      renderQuizQuestion(opts.focus !== false);
+    } else if (screen === 'lookup') {
+      if (lookupContext.state === 'found' && lookupContext.data) {
+        const data = lookupContext.data;
+        window.setTimeout(() => {
+          if (currentScreen === 'lookup') startQuizFromLookup(data);
+        }, 0);
+      } else {
+        renderLookupState();
+        if (opts.focus !== false) {
+          window.setTimeout(() => {
+            if (currentScreen !== 'lookup') return;
+            const target = el.lookupLoading.hidden ? el.lookupFallbackTitle : el.lookupTitle;
+            if (target) target.focus({ preventScroll: true });
+          }, 0);
+        }
+      }
+    } else if (screen === 'book') {
+      prepareBookScreen(opts.focus !== false);
+    } else if (screen === 'tell') {
+      prepareTellScreen(opts.focus !== false);
+    } else if (screen === 'done') {
+      renderDone(lastResult);
+      configureSteps(screen);
+      if (opts.focus !== false) window.setTimeout(() => focusHeading('done'), 0);
+      if (celebrate) startCelebration(lastResult);
+    }
+  }
+
+  function handleLocation(shouldFocus) {
+    const hash = currentHashScreen();
+    if (hash === 'library') {
+      showScreen('library', { historyMode: 'replace', focus: shouldFocus });
+      return;
+    }
+    if (hash === 'passage' && activePassage) {
+      showScreen('passage', { historyMode: 'replace', focus: shouldFocus });
+      return;
+    }
+    if (hash === 'quiz' && activeQuiz) {
+      showScreen('quiz', { historyMode: 'replace', focus: shouldFocus });
+      return;
+    }
+    if (hash === 'lookup' && lookupContext) {
+      showScreen('lookup', { historyMode: 'replace', focus: shouldFocus });
+      return;
+    }
+    if (hash === 'tell') {
+      if (draftIsReady()) {
+        showScreen('tell', { historyMode: 'replace', focus: shouldFocus });
+      } else {
+        showScreen('book', { historyMode: 'replace', focus: shouldFocus });
+      }
+      return;
+    }
+    if (hash === 'book') {
+      showScreen('book', { historyMode: 'replace', focus: shouldFocus && draftIsReady() });
+      return;
+    }
+    if (hash === 'done' && lastResult) {
+      showScreen('done', { historyMode: 'replace', focus: shouldFocus });
+      return;
+    }
+    showScreen('home', { historyMode: 'replace', focus: shouldFocus });
+  }
+
+  function beginNewBook() {
+    draft = emptyDraft();
+    saveDraft();
+    showScreen('book', { historyMode: 'push', focus: true });
+  }
+
+  function saveBookDraft(valid) {
+    draft.book = valid.book;
+    draft.author = valid.author;
+    draft.pageFrom = String(valid.from);
+    draft.pageTo = String(valid.to);
+    saveDraft();
+  }
+
+  function submitOwnBook() {
+    const valid = validateBook();
+    if (!valid) return;
+    saveBookDraft(valid);
+    stopSpeaking();
+
+    const note = findBookNote(valid.book);
+    if (note) {
+      const matching = note.sections.filter((section) => section.from >= valid.from && section.to <= valid.to);
+      if (matching.length) {
+        const picked = buildSeededQuestions(matching);
+        if (picked) {
+          const questions = picked.map((item, index) => shuffleQuestionOptions(
+            item.raw,
+            'seed|' + note.id + '|' + valid.from + '-' + valid.to + '|' + index
+          ));
+          startOwnBookQuiz(valid, {
+            questions,
+            sourceNote: seededSourceNote(note, picked),
+            sources: [],
+          });
+          return;
+        }
+      }
+    }
+    beginLookup({
+      title: valid.book,
+      author: valid.author,
+      pageFrom: valid.from,
+      pageTo: valid.to,
+      state: 'idle',
+      data: null,
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Events                                                             */
+  /* ------------------------------------------------------------------ */
+
+  function bindEvents() {
+    el.brandHome.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (currentScreen === 'home') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        stopListening();
+        showScreen('home', { historyMode: 'push' });
+      }
+    });
+
+    el.startReading.addEventListener('click', openLibrary);
+    el.ownBook.addEventListener('click', beginNewBook);
+    el.topLog.addEventListener('click', openLog);
+    el.homeLog.addEventListener('click', openLog);
+
+    // Library
+    el.libraryHome.addEventListener('click', () => {
+      stopSpeaking();
+      showScreen('home', { historyMode: 'push' });
+    });
+    el.levelFilters.addEventListener('click', (event) => {
+      const button = event.target.closest ? event.target.closest('.filter') : null;
+      if (!button) return;
+      const level = button.dataset.level || 'all';
+      if (level !== 'all' && !LEVEL_KEYS.includes(level)) return;
+      libraryFilter = level;
+      renderLibrary();
+    });
+    el.storyList.addEventListener('click', (event) => {
+      const card = event.target.closest ? event.target.closest('.story-card') : null;
+      if (!card) return;
+      openStory(card.dataset.storyId);
+    });
+    el.libraryRetry.addEventListener('click', () => loadContent(true));
+    el.newStoryForm.addEventListener('submit', generateStory);
+
+    // Passage
+    el.passageRead.addEventListener('click', togglePassageRead);
+    el.passageBack.addEventListener('click', () => {
+      stopSpeaking();
+      showScreen('library', { historyMode: 'push' });
+    });
+    el.passageReady.addEventListener('click', () => {
+      if (activePassage) startQuizFromStory(activePassage.story);
+    });
+
+    // Quiz
+    el.quizOptions.addEventListener('click', (event) => {
+      const button = event.target.closest ? event.target.closest('.quiz-option') : null;
+      if (!button || button.disabled) return;
+      chooseQuizAnswer(Number(button.dataset.index));
+    });
+    el.quizNext.addEventListener('click', advanceQuiz);
+    el.quizExit.addEventListener('click', () => {
+      const kind = activeQuiz ? activeQuiz.kind : 'story';
+      activeQuiz = null;
+      resetQuizState();
+      if (kind === 'story') showScreen('library', { historyMode: 'push' });
+      else showScreen('home', { historyMode: 'push' });
+    });
+
+    // Lookup fallback
+    el.lookupRetell.addEventListener('click', lookupRetell);
+    el.lookupRetry.addEventListener('click', retryLookup);
+    el.lookupLibrary.addEventListener('click', openLibrary);
+    el.lookupBack.addEventListener('click', () => {
+      stopLookupProgress();
+      showScreen('book', { historyMode: 'push' });
+    });
+
+    // Book form
+    el.bookName.addEventListener('input', () => {
+      draft.book = el.bookName.value.slice(0, 90);
+      saveDraft();
+      clearNameError();
+      updateSlip();
+    });
+    el.bookAuthor.addEventListener('input', () => {
+      draft.author = el.bookAuthor.value.slice(0, 60);
+      saveDraft();
+      updateSlip();
+    });
+    el.bookName.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        el.pageFrom.focus();
+      }
+    });
+
+    [el.pageFrom, el.pageTo].forEach((input) => {
+      input.addEventListener('input', () => {
+        const digits = input.value.replace(/\D/g, '').slice(0, 4);
+        if (input.value !== digits) input.value = digits;
+        draft.pageFrom = el.pageFrom.value;
+        draft.pageTo = el.pageTo.value;
+        saveDraft();
+        clearPagesError();
+        updateSlip();
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        if (input === el.pageFrom) {
+          event.preventDefault();
+          el.pageTo.focus();
+        }
+      });
+    });
+
+    el.bookForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitOwnBook();
+    });
+
+    el.bookRetell.addEventListener('click', () => {
+      const valid = validateBook();
+      if (!valid) return;
+      saveBookDraft(valid);
+      showScreen('tell', { historyMode: 'push', focus: true });
+    });
+
+    el.bookBack.addEventListener('click', () => {
+      draft = emptyDraft();
+      saveDraft();
+      showScreen('home', { historyMode: 'push' });
+    });
+
+    // Tell Buddy
+    el.micBtn.addEventListener('click', () => {
+      if (micState !== 'idle') stopListening();
+      else startListening();
+    });
+
+    el.storyInput.addEventListener('input', () => {
+      if (settingText) return;
+      if (micState !== 'idle') abortListeningForManualEdit();
+      baseText = el.storyInput.value;
+      draft.story = el.storyInput.value.slice(0, 4000);
+      saveDraft();
+      clearStoryError();
+      syncStoryUI();
+    });
+
+    el.readBack.addEventListener('click', toggleReadBack);
+
+    el.clearStory.addEventListener('click', () => {
+      if (micState !== 'idle') stopListening();
+      stopSpeaking();
+      baseText = '';
+      clearStoryError();
+      setStoryText('');
+    });
+
+    el.tellBack.addEventListener('click', () => {
+      stopListening();
+      stopSpeaking();
+      showScreen('book', { historyMode: 'push', focus: true });
+    });
+
+    el.finishReading.addEventListener('click', finishReading);
+
+    // Done
+    el.readAnother.addEventListener('click', () => {
+      if (lastResult && lastResult.kind === 'story') openLibrary();
+      else beginNewBook();
+    });
+    el.doneHome.addEventListener('click', () => {
+      stopSpeaking();
+      showScreen('home', { historyMode: 'push' });
+    });
+    el.hearAgain.addEventListener('click', () => {
+      if (lastResult) speakCelebration(lastResult, false);
+    });
+
+    // Log dialog
+    el.logCloseTop.addEventListener('click', closeLog);
+    el.logCloseFoot.addEventListener('click', closeLog);
+    el.logDialog.addEventListener('click', (event) => {
+      if (event.target === el.logDialog) closeLog();
+    });
+    el.logDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeLog();
+    });
+    el.logBody.addEventListener('click', (event) => {
+      const button = event.target.closest ? event.target.closest('[data-action="start-first"]') : null;
+      if (!button) return;
+      closeLog();
+      beginNewBook();
+    });
+    el.exportLog.addEventListener('click', exportLog);
+    el.clearLog.addEventListener('click', () => {
+      if (!sessions.length) return;
+      if (el.confirmDialog && typeof el.confirmDialog.showModal === 'function') el.confirmDialog.showModal();
+    });
+
+    // Confirm dialog
+    el.confirmCancel.addEventListener('click', () => {
+      if (el.confirmDialog.open) el.confirmDialog.close();
+    });
+    el.confirmClear.addEventListener('click', clearAllProgress);
+    el.confirmDialog.addEventListener('click', (event) => {
+      if (event.target === el.confirmDialog && el.confirmDialog.open) el.confirmDialog.close();
+    });
+
+    // Browser / iPad lifecycle
+    window.addEventListener('popstate', () => handleLocation(true));
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_KEY) {
+        loadState();
+        updateStats();
+        if (el.logDialog.open) renderLog();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      stopListening();
+      stopSpeaking();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopListening();
+        stopSpeaking();
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Boot                                                               */
+  /* ------------------------------------------------------------------ */
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (!/^https?:$/.test(window.location.protocol)) return;
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {
+        /* Offline mode is a bonus; the app still works online without it. */
+      });
+    });
+  }
+
+  function init() {
+    canPersist = testStorage();
+    loadState();
+    loadDraft();
+
+    if (el.storageNote) el.storageNote.hidden = canPersist;
+    if (el.hearAgain) el.hearAgain.hidden = !synth;
+    if (el.readBack) el.readBack.hidden = !synth;
+
+    if (synth) {
+      loadVoices();
+      if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', loadVoices);
+      else synth.onvoiceschanged = loadVoices;
+    }
+
+    bindEvents();
+    updateStats();
+    loadContent();
+    handleLocation(false);
+    registerServiceWorker();
+  }
+
+  init();
+})();

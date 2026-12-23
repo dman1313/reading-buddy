@@ -1,0 +1,9 @@
+.DS_Store
+backend/.dev.vars
+backend/.wrangler
+node_modules/
+*.log
+dist/
+.wrangler/
+.hallmark/shots/
+.hallmark/before/

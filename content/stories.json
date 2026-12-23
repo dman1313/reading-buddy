@@ -1,0 +1,409 @@
+{
+  "version": 1,
+  "levels": [
+    {
+      "id": "easy",
+      "label": "Easy",
+      "blurb": "Short, cheerful stories for a quick read."
+    },
+    {
+      "id": "growing",
+      "label": "Just right",
+      "blurb": "A few paragraphs with more to remember."
+    },
+    {
+      "id": "stretch",
+      "label": "Stretch",
+      "blurb": "Longer stories with richer details."
+    }
+  ],
+  "stories": [
+    {
+      "id": "milo-and-the-feather",
+      "title": "Milo and the Borrowed Feather",
+      "level": "easy",
+      "topic": "animals",
+      "text": "Morning sun warmed the meadow where Milo the mouse woke up. He found a bright blue feather and wondered where it came from. He asked his friend Tansy the rabbit. Tansy suggested they follow the feather to the tall oak tree.\n\nTogether they hopped and scurried, meeting a friendly ladybug who pointed them north. The feather led them to a hidden nest of bluebirds. The bluebirds thanked Milo and Tansy for returning a lost feather and gave them each a tiny seed. Milo planted his seed near the oak, and Tansy watered it. Soon a small sprout peeked out, promising more adventures.",
+      "questions": [
+        {
+          "prompt": "What did Milo find in the meadow?",
+          "options": [
+            "a shiny stone",
+            "a bright blue feather",
+            "a red leaf"
+          ],
+          "answer": 1,
+          "hint": "Milo found something colorful that had fallen from the sky."
+        },
+        {
+          "prompt": "Who pointed Milo and Tansy north?",
+          "options": [
+            "a butterfly",
+            "a beetle",
+            "a ladybug"
+          ],
+          "answer": 2,
+          "hint": "The tiny helper was red with black spots."
+        },
+        {
+          "prompt": "What did the bluebirds give Milo and Tansy?",
+          "options": [
+            "a feather",
+            "a tiny seed",
+            "a golden key"
+          ],
+          "answer": 1,
+          "hint": "The gift was something they could plant and watch grow."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Easy",
+      "wordCount": 102,
+      "minutes": 1
+    },
+    {
+      "id": "teamwork-blooms",
+      "title": "Teamwork Blooms",
+      "level": "easy",
+      "topic": "friendship",
+      "text": "Lily loved bright flowers. One sunny morning she met Nibbles, a shy squirrel who wanted a home. Together they decided to plant a garden near the big oak.\n\nLily dug small holes while Nibbles gathered seeds. They sang a happy tune and watered the soil. When a rainstorm came, the garden looked soggy, but Lily and Nibbles held umbrellas and shared a blanket, keeping the seedlings safe.\n\nSoon tiny sprouts peeked up. The friends cheered and placed a tiny sign that read “Teamwork Blooms”. They learned that helping each other makes anything grow.\n\nEvery afternoon they visited the garden, watering together and watching butterflies dance.\n\nThe garden became a favorite spot for all the forest friends.",
+      "questions": [
+        {
+          "prompt": "Who wanted a home?",
+          "options": [
+            "Lily",
+            "Nibbles",
+            "Oak"
+          ],
+          "answer": 1,
+          "hint": "Nibbles was the shy squirrel looking for a place to live."
+        },
+        {
+          "prompt": "What did the friends put in the garden?",
+          "options": [
+            "a sign",
+            "a fence",
+            "a pond"
+          ],
+          "answer": 0,
+          "hint": "They added a little sign that said “Teamwork Blooms”."
+        },
+        {
+          "prompt": "What did they do every afternoon?",
+          "options": [
+            "built a treehouse",
+            "played games",
+            "visited the garden"
+          ],
+          "answer": 2,
+          "hint": "They went back to water the plants and watch butterflies."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Easy",
+      "wordCount": 116,
+      "minutes": 1
+    },
+    {
+      "id": "bennys-shoe-dance",
+      "title": "Benny’s Silly Shoe Dance",
+      "level": "easy",
+      "topic": "silly",
+      "text": "One bright morning, Benny the bunny hopped out of his burrow wearing bright orange shoes. He wanted to try a new dance for the forest fair. First he twirled, but his shoes squeaked loudly, making the squirrels giggle.\n\nThen Benny tried to jump over a mushroom, but he slipped and landed in a puddle of blueberry jam. The jam stuck to his shoes, turning them purple. All the animals laughed, and Benny laughed too. He shook off the jam, and the forest friends clapped as he finished his silly dance with a big, wobbly bow. Everyone cheered, and Benny promised to practice more, hoping his next dance would be even funnier.",
+      "questions": [
+        {
+          "prompt": "What color were Benny's shoes at the start?",
+          "options": [
+            "blue",
+            "orange",
+            "green"
+          ],
+          "answer": 1,
+          "hint": "The story says they were bright orange."
+        },
+        {
+          "prompt": "What did Benny land in after slipping?",
+          "options": [
+            "a pile of leaves",
+            "a puddle of blueberry jam",
+            "a mud pit"
+          ],
+          "answer": 1,
+          "hint": "He landed in a puddle of blueberry jam."
+        },
+        {
+          "prompt": "How did the forest friends react at the end?",
+          "options": [
+            "they danced",
+            "they cheered",
+            "they sang"
+          ],
+          "answer": 1,
+          "hint": "The story mentions everyone cheered."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Easy",
+      "wordCount": 111,
+      "minutes": 1
+    },
+    {
+      "id": "missing-marble",
+      "title": "The Mystery of the Missing Marble",
+      "level": "growing",
+      "topic": "mystery",
+      "text": "One sunny morning, Maya found that her bright blue marble was gone from the garden shelf. She looked under the pink daisies, behind the garden gnome, and even asked the curious robin, but the marble was nowhere.\n\nMaya decided to become a detective. She drew a simple map of the garden and marked the places she had checked. She noticed a tiny trail of glittering sand leading from the shelf to the old oak tree.\n\nAt the oak, Maya saw a small hole in the bark. She gently lifted a loose piece of bark and discovered a cozy nest inside, filled with soft feathers and, to her surprise, her missing marble!\n\nA gentle squirrel named Pip had taken the marble to line the nest, thinking it would make a comfy bed. Maya smiled, thanked Pip, and gave the marble back. She placed it safely on the shelf, and Pip found a new pinecone to use instead. The garden felt peaceful again, and Maya learned that sometimes mysteries have sweet, simple solutions.",
+      "questions": [
+        {
+          "prompt": "Where did Maya first notice the marble was missing?",
+          "options": [
+            "On the garden shelf",
+            "In her backpack",
+            "In the kitchen"
+          ],
+          "answer": 0,
+          "hint": "She kept the marble on a shelf in the garden."
+        },
+        {
+          "prompt": "What did Maya find leading to the oak tree?",
+          "options": [
+            "A trail of glittering sand",
+            "A feather",
+            "A red ribbon"
+          ],
+          "answer": 0,
+          "hint": "It was a sparkling sand trail she followed."
+        },
+        {
+          "prompt": "What did the squirrel Pip use instead of the marble?",
+          "options": [
+            "A leaf",
+            "A pinecone",
+            "A smooth stone"
+          ],
+          "answer": 1,
+          "hint": "Pip found a pinecone to line the nest after returning the marble."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Just right",
+      "wordCount": 171,
+      "minutes": 2
+    },
+    {
+      "id": "pips-river-rescue",
+      "title": "Pip the Puffin’s River Rescue",
+      "level": "growing",
+      "topic": "animals",
+      "text": "Pip the puffin loved to explore beyond the grassy cliff. One bright morning he spotted a sparkling river winding through the green valley below. \"I wonder where it leads,\" Pip whispered, and waddled toward the gentle sound of flowing water.\n\nAlong the bank, Pip met a friendly otter named Ollie. Ollie offered to show Pip a secret bridge made of smooth stones. Together they hopped across, laughing as the water tickled their feet. On the other side, a bright red berry bush grew beside a tall pine. Pip plucked a sweet berry and shared it with Ollie, who thanked him with a playful splash.\n\nFurther down, they heard a soft chirp. A tiny sparrow named Sia was stuck in a tangled strand of pondweed drifting downstream. Pip and Ollie worked together, gently untangling the pondweed until Sia was free. She sang a cheerful song that echoed over the river, and the three new friends danced in the cool mist.\n\nWhen the sun began to set, Pip thanked Ollie and Sia, promising to visit again. He waddled back up the cliff path, his heart warm with the memory of a wonderful adventure along the sparkling river.",
+      "questions": [
+        {
+          "prompt": "What helped Pip and Ollie cross the river?",
+          "options": [
+            "a stone bridge",
+            "a rope swing",
+            "a wooden boat"
+          ],
+          "answer": 0,
+          "hint": "They hopped across smooth stones."
+        },
+        {
+          "prompt": "Who was stuck in the pondweed?",
+          "options": [
+            "a rabbit",
+            "a sparrow",
+            "a turtle"
+          ],
+          "answer": 1,
+          "hint": "The tiny bird that sang a cheerful song was a sparrow."
+        },
+        {
+          "prompt": "What did Pip share with Ollie?",
+          "options": [
+            "a berry",
+            "a fish",
+            "a leaf"
+          ],
+          "answer": 0,
+          "hint": "Pip plucked a sweet red berry and gave it to Ollie."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Just right",
+      "wordCount": 195,
+      "minutes": 2
+    },
+    {
+      "id": "map-under-the-pine-leaf",
+      "title": "The Map Under the Pine Leaf",
+      "level": "growing",
+      "topic": "adventure",
+      "text": "Tansy the rabbit loved bright mornings. One sunrise she found a sparkling map tucked under a pine leaf. The map showed a hidden valley where rainbow berries grew.\n\nExcited, Tansy invited her friend Rolo the squirrel. Together they packed carrots, acorns, and a tiny compass. They hopped down the winding hill, following the map’s dotted line.\n\nThe path led to a bubbling creek. Tansy slipped on a smooth stone, but Rolo caught her with a quick grab. They built a small leaf boat and floated across, cheering as fish swam beside them.\n\nOn the other side, they discovered the valley glowing with pink and gold berries. Tansy tasted one and felt a warm giggle. Rolo shared his acorn, and the berries glowed brighter, lighting a gentle path back home.\n\nAs the sun set, Tansy and Rolo followed the glowing trail, arriving at their meadow just in time for dinner. They laughed and promised to draw a map of their journey, so they would always remember the hidden valley.",
+      "questions": [
+        {
+          "prompt": "What did the map show?",
+          "options": [
+            "a hidden valley with rainbow berries",
+            "a treasure chest",
+            "a snowy mountain"
+          ],
+          "answer": 0,
+          "hint": "The map pointed to a special valley full of colorful berries."
+        },
+        {
+          "prompt": "Who caught Tansy when she slipped?",
+          "options": [
+            "Sam",
+            "Rolo",
+            "Bella"
+          ],
+          "answer": 1,
+          "hint": "Rolo the squirrel was right beside her at the creek."
+        },
+        {
+          "prompt": "What did the friends promise to do at the end?",
+          "options": [
+            "draw a map of their journey",
+            "build a treehouse",
+            "find more maps"
+          ],
+          "answer": 0,
+          "hint": "They wanted to remember their adventure by drawing it."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Just right",
+      "wordCount": 168,
+      "minutes": 2
+    },
+    {
+      "id": "nia-and-the-singing-planet",
+      "title": "Nia and the Singing Planet",
+      "level": "stretch",
+      "topic": "space",
+      "text": "Nia loved looking at the night sky from her backyard. One clear evening, a tiny silver spaceship landed softly on the grass, its door opening with a gentle chime. A friendly robot named Zipp rolled out and invited Nia to explore the stars.\n\nTogether they climbed aboard. The cockpit was full of colorful buttons and a big window that showed the Earth getting smaller and smaller. Nia pressed the bright red button labeled \"Launch,\" and the ship whooshed upward, leaving a sparkling trail of stardust.\n\nFirst, they visited the Moon. Its surface was covered in soft, powdery dust that glittered like sugar. Nia bounced gently, feeling light as a feather, while Zipp collected moon rocks that glowed faintly blue. After a short rest, the ship pointed toward a bright, swirling cloud of gas.\n\nThey entered a friendly nebula named Rainbow Mist. Inside, colors swirled like paint in water, and tiny space fish swam through the clouds. Nia laughed as a bright orange fish tickled her nose. Zipp recorded the beautiful scene with a special camera.\n\nNext, the ship glided to a planet called Melody. The ground sang gentle notes when anyone walked on it. Nia and Zipp danced, making a happy song that echoed across the hills. The planet’s trees had leaves shaped like musical notes, and they swayed to the rhythm.\n\nWhen the adventure was over, Nia pressed the green button labeled \"Home.\" The starship turned back, and Earth grew larger in the window. The ship landed back in Nia’s backyard just as the first sunrise painted the sky pink. Nia thanked Zipp, who waved goodbye before zooming off to its next mission.\n\nNia smiled, feeling brave and curious. She knew that the universe was full of wonders, and she could explore them whenever she looked up at the stars.",
+      "questions": [
+        {
+          "prompt": "What was the name of the robot that invited Nia to space?",
+          "options": [
+            "Robo",
+            "Bleep",
+            "Zipp"
+          ],
+          "answer": 2,
+          "hint": "The robot’s name starts with a Z and is short."
+        },
+        {
+          "prompt": "Which planet sang when you walked on it?",
+          "options": [
+            "Melody",
+            "Harmony",
+            "Tune"
+          ],
+          "answer": 0,
+          "hint": "The planet’s name is also a word for a tune."
+        },
+        {
+          "prompt": "What button did Nia press to return home?",
+          "options": [
+            "Blue Pause",
+            "Red Launch",
+            "Green Home"
+          ],
+          "answer": 2,
+          "hint": "She chose the button labeled with the color of trees."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Stretch",
+      "wordCount": 301,
+      "minutes": 3
+    },
+    {
+      "id": "maple-street-bridge",
+      "title": "The Bridge on Maple Street",
+      "level": "stretch",
+      "topic": "friendship",
+      "text": "Maple Street had a problem. The stream at the end of the road had grown wide after three days of rain, and now the stepping stones were completely underwater. On Monday morning, Zara stood on one bank and her neighbour, Eli, stood on the other. They waved at each other across the muddy water.\n\nZara wanted to reach the little library on Eli’s side. Eli wanted to reach the bakery on Zara’s side. “We could shout our orders across,” Eli called. “The baker will never hear you over this stream,” Zara shouted back.\n\nSo they decided to build a bridge. Zara collected flat boards from her dad’s shed. Eli found two strong crates and a coil of rope. The first plank was too short. The second wobbled. “Maybe we should give up,” said Eli, rubbing his sore hands.\n\n“Not yet,” said Zara. She looked at the stream and noticed a wide, shallow spot beside the old willow tree. They dragged the crates there and laid the longest board across them. Eli held the board steady while Zara tied the rope to the willow. Then Zara held the crates while Eli tied the other end. Slowly, they tested it together.\n\nThe bridge held. Zara crossed to borrow a book for her little brother, and Eli crossed to buy two warm cinnamon rolls. They met in the middle of the bridge and shared them. By Friday, three other neighbours had added rails and a small sign that read “Maple Street Bridge.” Zara and Eli agreed that the best thing they built that week was not the bridge at all. It was their friendship.",
+      "questions": [
+        {
+          "prompt": "Why couldn’t Zara and Eli cross the stream at first?",
+          "options": [
+            "The stepping stones were underwater.",
+            "A tree had fallen across the road.",
+            "The bridge was closed for repairs."
+          ],
+          "answer": 0,
+          "hint": "Three days of rain had made the stream wide and deep."
+        },
+        {
+          "prompt": "Where did Zara and Eli build the bridge?",
+          "options": [
+            "beside the bakery",
+            "beside the old willow tree",
+            "in front of the library"
+          ],
+          "answer": 1,
+          "hint": "Zara noticed a wide, shallow spot near a special tree."
+        },
+        {
+          "prompt": "What did they share in the middle of the bridge?",
+          "options": [
+            "a borrowed book",
+            "two cinnamon rolls",
+            "a flask of soup"
+          ],
+          "answer": 1,
+          "hint": "Eli had just bought two warm treats from the bakery."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Stretch",
+      "wordCount": 271,
+      "minutes": 2
+    },
+    {
+      "id": "tuesday-chalk-mystery",
+      "title": "The Case of the Tuesday Chalk Thief",
+      "level": "stretch",
+      "topic": "mystery",
+      "text": "Every Tuesday morning, the chalk drawings outside Oakwood School disappeared. On Monday afternoon, Amara and her friends had covered the pavement with a bright dragon, a garden of flowers, and a huge yellow sun. By Tuesday, every colour had vanished.\n\n“Someone is stealing our chalk,” said Amara’s friend Ben. “Or stealing the drawings,” said Amara. “Look — the chalk is still here, but the pictures have washed away.”\n\nAmara asked the caretaker, Mr. Patel, if he had seen anyone near the playground after school. He shook his head. “I lock the gate at four o’clock,” he said. “Nobody comes in after that.” Amara wrote his answer in her notebook. Then she noticed something glistening on the grass beside the wall: a tiny row of water droplets.\n\nThat evening, Amara and her grandad set up a stakeout from the kitchen window across the road. At six o’clock, the sprinklers watered the field. At seven, the playground was dark and quiet. Then, just before five the next morning, a soft hiss filled the air. The sprinkler on the school wall sprang to life and sprayed straight across the pavement.\n\nThe mystery was solved. The sprinkler timer had been changed after the school garden was replanted, and nobody had noticed that it now woke up before sunrise on Tuesdays. Mr. Patel helped the children move their drawings to the covered walkway, and he changed the timer. The next Tuesday, the dragon stayed exactly where it was. Amara closed her notebook with a smile. A good detective looks for clues that other people walk right past.",
+      "questions": [
+        {
+          "prompt": "What happened to the chalk drawings every Tuesday?",
+          "options": [
+            "They were washed away.",
+            "They were stolen.",
+            "They were painted over."
+          ],
+          "answer": 0,
+          "hint": "Amara noticed the chalk was still there, but the pictures had vanished."
+        },
+        {
+          "prompt": "What clue did Amara spot beside the wall?",
+          "options": [
+            "a set of footprints",
+            "a row of water droplets",
+            "a dropped piece of chalk"
+          ],
+          "answer": 1,
+          "hint": "Something was glistening on the grass."
+        },
+        {
+          "prompt": "What had really made the drawings disappear?",
+          "options": [
+            "A rainstorm on Monday night",
+            "A sprinkler on a new timer",
+            "A classmate with a bucket"
+          ],
+          "answer": 1,
+          "hint": "A soft hiss filled the air just before five in the morning."
+        }
+      ],
+      "sourceNote": "An original story written for Reading Buddy.",
+      "levelLabel": "Stretch",
+      "wordCount": 261,
+      "minutes": 2
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# Reading Buddy on Cloudflare Workers (free plan).
+# One Worker serves the static app from ./dist and the API from /api/*.
+#
+# First time:
+#   npx wrangler login
+#   npx wrangler secret put GROQ_API_KEY        # required for AI stories + web questions
+#   npx wrangler secret put BRAVE_SEARCH_API_KEY # optional, recommended for reliable book lookup
+#   npx wrangler secret put TAVILY_API_KEY       # optional alternative search provider
+#   npm run deploy
+#
+# Custom domain: once the domain is active on this Cloudflare account, add:
+# routes = [
+#   { pattern = "reading.your-domain.com", custom_domain = true },
+# ]
+
+name = "reading-buddy"
+main = "backend/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[vars]
+LLM_MODEL = "openai/gpt-oss-120b"
+# Same-origin app: CORS is not needed for the app itself. Set this to your
+# custom origin (for example "https://reading.your-domain.com") to lock CORS down.
+ALLOWED_ORIGINS = "*"

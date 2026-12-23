@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "notes": [
+    {
+      "id": "the-twits",
+      "title": "The Twits",
+      "author": "Roald Dahl",
+      "aliases": [
+        "The Twits",
+        "Twits"
+      ],
+      "edition": "Shelf copy: 41-page school PDF edition (pages 2–41). Page numbers can be different in other print editions.",
+      "sections": [
+        {
+          "from": 2,
+          "to": 5,
+          "label": "Hairy Faces, Mr Twit, Dirty Beards, Mrs Twit",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 2 to 5.",
+          "questions": [
+            {
+              "prompt": "How often did Mr Twit wash his hairy face?",
+              "options": [
+                "Once a week",
+                "Never, not even on Sundays",
+                "Every morning"
+              ],
+              "answer": 1,
+              "hint": "The story says he had not washed it for years."
+            },
+            {
+              "prompt": "What could be stuck in the hairs around Mr Twit’s face?",
+              "options": [
+                "Bits of old meals",
+                "Fresh flowers",
+                "Soap bubbles"
+              ],
+              "answer": 0,
+              "hint": "Gravy, scrambled eggs, ketchup and other food clung to his beard."
+            },
+            {
+              "prompt": "According to the story, what makes a person look lovely?",
+              "options": [
+                "A hairy face",
+                "A long walking-stick",
+                "Good thoughts shining out"
+              ],
+              "answer": 2,
+              "hint": "The story says good thoughts shine out of a face like sunbeams."
+            }
+          ]
+        },
+        {
+          "from": 6,
+          "to": 8,
+          "label": "The Glass Eye and The Frog",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 6 to 8.",
+          "questions": [
+            {
+              "prompt": "What did Mrs Twit drop into Mr Twit’s mug of beer?",
+              "options": [
+                "Her glass eye",
+                "A frog",
+                "A worm"
+              ],
+              "answer": 0,
+              "hint": "She took it out and popped it into his beer when he was not looking."
+            },
+            {
+              "prompt": "What did Mr Twit put in Mrs Twit’s bed?",
+              "options": [
+                "A spider",
+                "A frog",
+                "A snail"
+              ],
+              "answer": 1,
+              "hint": "He caught a big frog by the pond and hid it between her sheets."
+            },
+            {
+              "prompt": "What name did Mr Twit give the creature in the bed?",
+              "options": [
+                "A Giant Skillywiggler",
+                "A Hairy Snizzle",
+                "A Squiggly Wiggler"
+              ],
+              "answer": 0,
+              "hint": "He kept saying it had teeth like screwdrivers."
+            }
+          ]
+        },
+        {
+          "from": 9,
+          "to": 10,
+          "label": "The Wormy Spaghetti",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 9 to 10.",
+          "questions": [
+            {
+              "prompt": "What did Mrs Twit dig up in the garden?",
+              "options": [
+                "Carrots",
+                "Worms",
+                "Potatoes"
+              ],
+              "answer": 1,
+              "hint": "She chose big long worms and carried them inside in a tin."
+            },
+            {
+              "prompt": "What did Mr Twit say his spaghetti was doing?",
+              "options": [
+                "Moving",
+                "Singing",
+                "Glowing"
+              ],
+              "answer": 0,
+              "hint": "He poked it with his fork and cried, “Hey, my spaghetti’s moving!”"
+            },
+            {
+              "prompt": "Who had worms on their plate?",
+              "options": [
+                "Only Mr Twit",
+                "Only Mrs Twit",
+                "Both of them"
+              ],
+              "answer": 0,
+              "hint": "Mrs Twit mixed the worms in with her husband’s spaghetti only."
+            }
+          ]
+        },
+        {
+          "from": 11,
+          "to": 16,
+          "label": "The Funny Walking-stick to Mrs Twit Comes Ballooning Down",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 11 to 16.",
+          "questions": [
+            {
+              "prompt": "What did Mr Twit add to Mrs Twit’s walking-stick every night?",
+              "options": [
+                "A tiny piece of wood",
+                "A bright ribbon",
+                "A small bell"
+              ],
+              "answer": 0,
+              "hint": "Each night he stuck on another tiny round piece of wood."
+            },
+            {
+              "prompt": "What did Mr Twit tell Mrs Twit was wrong with her?",
+              "options": [
+                "She was growing taller",
+                "She had the shrinks",
+                "She was turning into a frog"
+              ],
+              "answer": 1,
+              "hint": "He said she was shrinking until nothing would be left but her shoes and clothes."
+            },
+            {
+              "prompt": "How did Mrs Twit stop floating higher in the sky?",
+              "options": [
+                "She popped the balloons with a pin",
+                "She bit through the balloon strings",
+                "She opened an umbrella"
+              ],
+              "answer": 1,
+              "hint": "Each time she bit through a string, a balloon floated away and she slowed down."
+            }
+          ]
+        },
+        {
+          "from": 17,
+          "to": 18,
+          "label": "Mr Twit Gets a Horrid Shock",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 17 to 18.",
+          "questions": [
+            {
+              "prompt": "Where was Mr Twit when Mrs Twit came floating down?",
+              "options": [
+                "In the garden with a mug of beer",
+                "Up a ladder in the tree",
+                "In his workshed"
+              ],
+              "answer": 0,
+              "hint": "He was sitting in the garden celebrating with a mug of beer."
+            },
+            {
+              "prompt": "What did Mr Twit do when he saw Mrs Twit coming?",
+              "options": [
+                "He waved happily",
+                "He dropped his beer",
+                "He ran into the house"
+              ],
+              "answer": 1,
+              "hint": "He jumped, dropped his beer and gaped at her."
+            },
+            {
+              "prompt": "What did Mrs Twit do when she landed on Mr Twit?",
+              "options": [
+                "She hugged him",
+                "She lashed him with her walking-stick",
+                "She asked for a cup of tea"
+              ],
+              "answer": 1,
+              "hint": "She was purple with rage and slashing the air with her long walking-stick."
+            }
+          ]
+        },
+        {
+          "from": 19,
+          "to": 21,
+          "label": "Hugtight Sticky Glue, Four Sticky Little Boys",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 19 to 21.",
+          "questions": [
+            {
+              "prompt": "On which day did the Twits have Bird Pie for supper?",
+              "options": [
+                "Mondays",
+                "Wednesdays",
+                "Saturdays"
+              ],
+              "answer": 1,
+              "hint": "Mr Twit caught the birds and Mrs Twit cooked them once a week, on Wednesdays."
+            },
+            {
+              "prompt": "Why were there no birds in the tree one Wednesday morning?",
+              "options": [
+                "Four stuck boys had scared them away",
+                "It was raining hard",
+                "The tree had fallen down"
+              ],
+              "answer": 0,
+              "hint": "The four boys were stuck in the tree, so the birds stayed away."
+            },
+            {
+              "prompt": "How did the four boys get free from the glue?",
+              "options": [
+                "They climbed down the ladder",
+                "They slipped out of their pants",
+                "Mr Twit washed them with water"
+              ],
+              "answer": 1,
+              "hint": "They were only stuck by the seats of their pants, so they unbuttoned them and dropped to the ground."
+            }
+          ]
+        },
+        {
+          "from": 22,
+          "to": 30,
+          "label": "The Monkey Circus to Muggle-Wump Has an Idea",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 22 to 30.",
+          "questions": [
+            {
+              "prompt": "What was Mr Twit’s dream for the monkeys?",
+              "options": [
+                "A great upside-down monkey circus",
+                "A monkey tea party",
+                "A monkey school"
+              ],
+              "answer": 0,
+              "hint": "He wanted the first great upside-down monkey circus in the world."
+            },
+            {
+              "prompt": "How did the Roly-Poly Bird warn the English birds?",
+              "options": [
+                "He wrote them a letter",
+                "He sang a rhyming warning",
+                "He painted a sign"
+              ],
+              "answer": 1,
+              "hint": "He flew around the tree and cage singing a warning rhyme."
+            },
+            {
+              "prompt": "Where did Mr Twit always keep the key to the monkeys’ cage?",
+              "options": [
+                "Under the doormat",
+                "On a nail in the workshed",
+                "In his pocket"
+              ],
+              "answer": 1,
+              "hint": "Muggle-Wump told the Roly-Poly Bird it hung on a nail in the workshed."
+            }
+          ]
+        },
+        {
+          "from": 31,
+          "to": 36,
+          "label": "The Great Glue Painting to The Ravens Swoop Over",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 31 to 36.",
+          "questions": [
+            {
+              "prompt": "What did Muggle-Wump tell everyone to paint with sticky glue first?",
+              "options": [
+                "The ceiling",
+                "The front door",
+                "The cage"
+              ],
+              "answer": 0,
+              "hint": "He wanted every corner of the living-room ceiling covered in glue."
+            },
+            {
+              "prompt": "What did the helpers stick on to the ceiling after the glue?",
+              "options": [
+                "A giant carpet and all the furniture",
+                "Only a small chair",
+                "A pile of leaves"
+              ],
+              "answer": 0,
+              "hint": "They stuck the red and gold carpet, table, chairs, sofa and other furniture to the ceiling."
+            },
+            {
+              "prompt": "What did the two ravens brush on to the Twits’ heads?",
+              "options": [
+                "Rainwater",
+                "Sticky glue",
+                "Flour"
+              ],
+              "answer": 1,
+              "hint": "Each raven carried a paint-brush smeared with sticky glue."
+            }
+          ]
+        },
+        {
+          "from": 37,
+          "to": 41,
+          "label": "The Twits Are Turned Upside Down to the end",
+          "sourceNote": "Checked against Reading Buddy’s shelf copy of The Twits, pages 37 to 41.",
+          "questions": [
+            {
+              "prompt": "Why did the Twits stand on their heads?",
+              "options": [
+                "They thought it would make them the right way up",
+                "They wanted to look under the sofa",
+                "The monkeys told them to"
+              ],
+              "answer": 0,
+              "hint": "They thought they were upside down, so they stood on their heads."
+            },
+            {
+              "prompt": "Where did Muggle-Wump and his family build a tree-house?",
+              "options": [
+                "In the tallest tree in the big wood",
+                "In Mr Twit’s workshed",
+                "On top of the monkey cage"
+              ],
+              "answer": 0,
+              "hint": "They went up to the big wood on top of the hill and chose the tallest tree."
+            },
+            {
+              "prompt": "How did the Roly-Poly Bird say the monkeys could travel to Africa?",
+              "options": [
+                "By building a raft",
+                "By sitting on his back one at a time",
+                "By walking all the way"
+              ],
+              "answer": 1,
+              "hint": "He called himself the Roly-Poly Super Jet and said they could ride on his back."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
