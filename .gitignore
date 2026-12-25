@@ -10,3 +10,4 @@ dist/
 backend/.local-db.sqlite
 backend/.local-db.sqlite-wal
 backend/.local-db.sqlite-shm
+nuclear-pizza-tank/
