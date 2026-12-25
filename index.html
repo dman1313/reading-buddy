@@ -135,7 +135,7 @@
           <span class="topbar__log-label">Reading log</span>
         </button>
         <button class="btn btn--stock btn--small topbar__profile" id="top-profile" type="button" aria-label="Open profile">
-          <span id="top-profile-label">Log in</span>
+          <span id="top-profile-label">Log in / Sign up</span>
         </button>
       </div>
     </header>
@@ -606,8 +606,8 @@
     <div class="log-dialog__inner">
       <header class="log-dialog__head">
         <div>
-          <h2 id="profile-title">My profile</h2>
-          <p class="log-dialog__sub" id="profile-summary">Log in to save your reading.</p>
+          <h2 id="profile-title">Welcome to Reading Buddy</h2>
+          <p class="log-dialog__sub" id="profile-summary">What is your name? Create a passcode so Buddy can save your reading.</p>
         </div>
         <button class="btn btn--stock btn--icon" id="profile-close" type="button" aria-label="Close profile">
           <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
@@ -647,7 +647,7 @@
               <input class="input" id="login-username" type="text" autocomplete="username" maxlength="24" />
             </label>
             <label class="field" for="login-pin">
-              <span class="field__label">4-digit PIN</span>
+              <span class="field__label">Passcode</span>
               <input class="input" id="login-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" />
             </label>
             <p class="field-error" id="auth-login-error" role="status" aria-live="polite" hidden></p>
@@ -660,11 +660,11 @@
               <input class="input" id="signup-name" type="text" autocomplete="name" maxlength="40" placeholder="For example, Milo" />
             </label>
             <label class="field" for="signup-username">
-              <span class="field__label">Username</span>
-              <input class="input" id="signup-username" type="text" autocomplete="username" maxlength="24" placeholder="Letters and numbers" />
+              <span class="field__label">Username (for logging in)</span>
+              <input class="input" id="signup-username" type="text" autocomplete="username" maxlength="24" placeholder="Pick a username" />
             </label>
             <label class="field" for="signup-pin">
-              <span class="field__label">4 to 6 digit PIN</span>
+              <span class="field__label">Create a passcode (4 to 6 digits)</span>
               <input class="input" id="signup-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" />
             </label>
             <p class="field-error" id="auth-signup-error" role="status" aria-live="polite" hidden></p>

@@ -1635,7 +1635,7 @@
 
   function renderAccount() {
     const signedIn = !!currentUser;
-    if (el.topProfileLabel) el.topProfileLabel.textContent = signedIn ? ('Hi, ' + currentUser.name.split(/\s+/)[0]) : 'Log in';
+    if (el.topProfileLabel) el.topProfileLabel.textContent = signedIn ? ('Hi, ' + currentUser.name.split(/\s+/)[0]) : 'Log in / Sign up';
     if (el.profileSignedIn) el.profileSignedIn.hidden = !signedIn;
     if (el.profileSignedOut) el.profileSignedOut.hidden = signedIn;
     if (el.profileSummary) {
@@ -1678,6 +1678,10 @@
       accountTotals = null;
     }
     renderAccount();
+    if (!currentUser) {
+      showAuthTab('signup');
+      openProfileDialog();
+    }
   }
 
   function openProfileDialog() {
