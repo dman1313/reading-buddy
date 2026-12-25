@@ -21,7 +21,7 @@
   <script src="./config.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
-<body>
+<body class="auth-locked">
   <a class="skip-link" href="#main">Skip to the reading screen</a>
 
   <!-- Buddy and the app's small icon set live here once and are reused with <use>. -->
@@ -607,9 +607,9 @@
       <header class="log-dialog__head">
         <div>
           <h2 id="profile-title">Welcome to Reading Buddy</h2>
-          <p class="log-dialog__sub" id="profile-summary">What is your name? Create a passcode so Buddy can save your reading.</p>
+          <p class="log-dialog__sub" id="profile-summary">Log in or sign up to start reading.</p>
         </div>
-        <button class="btn btn--stock btn--icon" id="profile-close" type="button" aria-label="Close profile">
+        <button class="btn btn--stock btn--icon" id="profile-close" type="button" aria-label="Close profile" hidden>
           <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </header>
@@ -689,7 +689,6 @@
       </header>
       <div class="log-dialog__body">
         <div class="certificate" id="certificate-card">
-          <p class="certificate__eyebrow">Reading Buddy Certificate</p>
           <h3 class="certificate__name" id="certificate-name">Reader</h3>
           <p class="certificate__message" id="certificate-message">Congratulations, you have read 60 minutes!</p>
           <p class="certificate__detail" id="certificate-detail"></p>

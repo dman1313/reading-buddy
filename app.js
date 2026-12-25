@@ -40,6 +40,8 @@
     brandHome: $('brand-home'),
     pointsChipText: $('points-chip-text'),
     topLog: $('top-log'),
+    topProfile: $('top-profile'),
+    topProfileLabel: $('top-profile-label'),
     statPoints: $('stat-points'),
     statStreak: $('stat-streak'),
     statBooks: $('stat-books'),
@@ -1629,19 +1631,25 @@
     return requestJson(path, { method: 'POST', body: JSON.stringify(body), timeoutMs: 20000 });
   }
 
+  function announce(message) {
+    if (el.appStatus) el.appStatus.textContent = message || '';
+  }
+
   function friendlyName() {
     return (currentUser && currentUser.name) ? currentUser.name : 'Reader';
   }
 
   function renderAccount() {
     const signedIn = !!currentUser;
+    document.body.classList.toggle('auth-locked', !signedIn);
+    if (el.profileClose) el.profileClose.hidden = !signedIn;
     if (el.topProfileLabel) el.topProfileLabel.textContent = signedIn ? ('Hi, ' + currentUser.name.split(/\s+/)[0]) : 'Log in / Sign up';
     if (el.profileSignedIn) el.profileSignedIn.hidden = !signedIn;
     if (el.profileSignedOut) el.profileSignedOut.hidden = signedIn;
     if (el.profileSummary) {
       el.profileSummary.textContent = signedIn
         ? 'Your reading is saved to this account.'
-        : 'Log in to save your reading and earn a 60-minute certificate.';
+        : 'Log in or sign up to start reading.';
     }
     if (signedIn && accountTotals) {
       if (el.profileName) el.profileName.textContent = currentUser.name;
@@ -1685,7 +1693,7 @@
   }
 
   function openProfileDialog() {
-    if (!el.profileDialog) return;
+    if (!el.profileDialog || el.profileDialog.open) return;
     setAuthError(el.authLoginError, '');
     setAuthError(el.authSignupError, '');
     if (el.profileStatus) el.profileStatus.textContent = '';
@@ -1693,6 +1701,7 @@
   }
 
   function closeProfileDialog() {
+    if (!currentUser) return;
     if (el.profileDialog && el.profileDialog.open) el.profileDialog.close();
   }
 
@@ -1724,9 +1733,10 @@
       currentUser = data.user;
       accountTotals = data.totals;
       renderAccount();
-      if (el.profileStatus) el.profileStatus.textContent = 'Welcome, ' + currentUser.name + '!';
       showAuthTab('login');
       el.authSignup.reset();
+      closeProfileDialog();
+      announce('Welcome, ' + currentUser.name + '!');
     } catch (error) {
       setAuthError(el.authSignupError, error.message || 'Could not make your account.');
     }
@@ -1754,8 +1764,25 @@
     try { await apiPost('/api/auth/logout', {}); } catch (_e) {}
     currentUser = null;
     accountTotals = null;
+    lastResult = null;
+    activeQuiz = null;
+    activePassage = null;
+    lookupContext = null;
+    lookupToken += 1;
+    lookupBusy = false;
+    stopLookupProgress();
+    stopListening();
+    stopSpeaking();
+    stopQuizVoice();
+    resetQuizState();
+    draft = emptyDraft();
+    saveDraft();
+    if (el.logDialog && el.logDialog.open) el.logDialog.close();
+    if (el.certificateDialog && el.certificateDialog.open) el.certificateDialog.close();
     renderAccount();
-    if (el.profileStatus) el.profileStatus.textContent = 'You are logged out.';
+    showAuthTab('login');
+    showScreen('home', { historyMode: 'replace', focus: false });
+    openProfileDialog();
     announce('Logged out.');
   }
 
@@ -3079,6 +3106,15 @@
 
     if (el.topProfile) el.topProfile.addEventListener('click', openProfileDialog);
     if (el.profileClose) el.profileClose.addEventListener('click', closeProfileDialog);
+    if (el.profileDialog) {
+      // While signed out the welcome dialog is the only screen: Escape cannot dismiss it.
+      el.profileDialog.addEventListener('cancel', (event) => {
+        if (!currentUser) event.preventDefault();
+      });
+      el.profileDialog.addEventListener('close', () => {
+        if (!currentUser) window.setTimeout(() => { if (!currentUser) openProfileDialog(); }, 0);
+      });
+    }
     if (el.authTabLogin) el.authTabLogin.addEventListener('click', () => showAuthTab('login'));
     if (el.authTabSignup) el.authTabSignup.addEventListener('click', () => showAuthTab('signup'));
     if (el.authLogin) el.authLogin.addEventListener('submit', handleLoginSubmit);
