@@ -125,6 +125,11 @@
   let renderedTalkSessionId = null;
   let talkRecognition = null;
   let talkListening = false;
+  let renderedTalk = null;
+  let talkSaveTimer = null;
+  let talkSyncQueue = Promise.resolve(true);
+  let talkLastSynced = '';
+  let sessionSaveQueue = Promise.resolve();
 
   const runtimeConfig = window.READING_BUDDY_CONFIG && typeof window.READING_BUDDY_CONFIG === 'object'
     ? window.READING_BUDDY_CONFIG
@@ -332,6 +337,7 @@
     confetti: $('confetti'),
 
     logDialog: $('log-dialog'),
+    logTitle: $('log-title'),
     logSummary: $('log-summary'),
     logBody: $('log-body'),
     logCloseTop: $('log-close-top'),
@@ -1809,6 +1815,11 @@
     return (currentUser && currentUser.name) ? currentUser.name : 'Reader';
   }
 
+  function childName() {
+    if (!currentUser || !currentUser.name) return 'Reader';
+    return currentUser.name.split(/\s+/)[0] || 'Reader';
+  }
+
   function renderAccount() {
     const signedIn = !!currentUser;
     document.body.classList.toggle('auth-locked', !signedIn);
@@ -1992,6 +2003,12 @@
     };
   }
 
+  function queueSessionSave(task) {
+    const run = () => task();
+    sessionSaveQueue = sessionSaveQueue.then(run, run);
+    return sessionSaveQueue;
+  }
+
   async function saveReadingToServer(session, minutes) {
     if (!currentUser) return null;
     try {
@@ -2123,7 +2140,7 @@
     if (!session || !currentUser || session._saved) return;
     const minutes = Math.max(0, Math.min(600, Math.round(Number(el.minutesRead && el.minutesRead.value) || Number(session.minutesSuggested) || 0)));
     if (el.minutesStatus) el.minutesStatus.textContent = 'Saving your reading...';
-    const result = await saveReadingToServer(session, minutes);
+    const result = await queueSessionSave(() => saveReadingToServer(session, minutes));
     if (result && !result.error) {
       session._saved = true;
       session.minutes = minutes;
@@ -2152,7 +2169,8 @@
     const minutes = Math.max(0, Math.min(600, Math.round(Number(el.minutesRead && el.minutesRead.value) || 0)));
     if (el.saveMinutes) el.saveMinutes.disabled = true;
     if (el.minutesStatus) el.minutesStatus.textContent = 'Saving...';
-    const result = await saveReadingToServer(lastDoneSession, minutes);
+    const sessionToSave = lastDoneSession;
+    const result = await queueSessionSave(() => saveReadingToServer(sessionToSave, minutes));
     if (el.saveMinutes) el.saveMinutes.disabled = false;
     if (result && result.error) {
       if (el.minutesStatus) el.minutesStatus.textContent = result.error;
@@ -2226,9 +2244,12 @@
       if (heard) {
         const current = el.talkAnswer.value.trim();
         el.talkAnswer.value = (current ? current + ' ' : '') + heard;
+        queueTalkAutosave();
       }
       stopTalkVoice();
-      setTalkStatus('Heard you. Tap Save my idea when you are ready.');
+      setTalkStatus(heard
+        ? 'Heard you. Saving your answer to ' + childName() + '’s reading log.'
+        : 'I did not catch that. Tap the mic and try again.');
     };
     rec.onerror = () => {
       stopTalkVoice();
@@ -2330,6 +2351,13 @@
     const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
     const current = currentTalkEntry(key, talkBankRound);
     const prompt = current.prompt;
+    renderedTalk = {
+      sessionId: session.id,
+      keyId: key.id,
+      name: key.name,
+      lens: current.lens,
+      prompt,
+    };
     if (el.talkKeyLabel) el.talkKeyLabel.textContent = 'Key ' + ((talkKeyIndex % COMPREHENSION_KEYS.length) + 1) + ' of ' + COMPREHENSION_KEYS.length + ': ' + key.name;
     if (el.talkLens) el.talkLens.textContent = talkLensLabel(current.lens);
     if (el.talkPrompt) el.talkPrompt.textContent = prompt;
@@ -2337,44 +2365,84 @@
       ? session.talk.find((item) => item.key === key.id && item.prompt === prompt)
       : null;
     if (el.talkAnswer && !opts.keepAnswer) el.talkAnswer.value = saved ? saved.answer : '';
-    setTalkStatus(saved ? 'Saved to your reading log.' : 'No wrong answers. Say or type what you think.');
+    setTalkStatus(saved
+      ? 'Saved under ' + childName() + '’s reading log.'
+      : 'Type your answer or tap Answer by voice. It saves under ' + childName() + '’s log.');
     stopTalkVoice();
     updateTalkMicUi();
   }
 
-  async function saveTalkAnswer(silent) {
-    if (!lastDoneSession) return false;
-    stopTalkVoice();
-    const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
-    const current = currentTalkEntry(key, talkBankRound);
-    const prompt = current.prompt;
-    const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
-    if (!answer) {
-      if (!silent) setTalkStatus('Type or say an idea first.');
-      return false;
+  function currentTalkSignature(keyId, prompt, answer) {
+    return [lastDoneSession ? lastDoneSession.id : '', keyId || '', prompt || '', answer || ''].join('|');
+  }
+
+  function captureTalkAnswer() {
+    if (!lastDoneSession || !renderedTalk || renderedTalk.sessionId !== lastDoneSession.id) {
+      return { changed: false, empty: true };
     }
+    const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
     const talk = Array.isArray(lastDoneSession.talk) ? lastDoneSession.talk.slice() : [];
-    const entry = { key: key.id, name: key.name, lens: current.lens, prompt, answer };
-    const index = talk.findIndex((item) => item.key === key.id && item.prompt === prompt);
+    const index = talk.findIndex((item) => item.key === renderedTalk.keyId && item.prompt === renderedTalk.prompt);
+    if (!answer) {
+      if (index < 0) return { changed: false, empty: true };
+      talk.splice(index, 1);
+      lastDoneSession.talk = talk;
+      persistState();
+      return { changed: true, empty: true };
+    }
+    const entry = {
+      key: renderedTalk.keyId,
+      name: renderedTalk.name,
+      lens: renderedTalk.lens,
+      prompt: renderedTalk.prompt,
+      answer,
+    };
+    if (index >= 0 && talk[index].answer === answer && talk[index].lens === entry.lens) {
+      return { changed: false, empty: false };
+    }
     if (index >= 0) talk[index] = entry;
     else talk.push(entry);
     if (talk.length > 14) talk.splice(0, talk.length - 14);
     lastDoneSession.talk = talk;
+    persistState();
+    return { changed: true, empty: false };
+  }
+
+  async function performTalkSync(silent) {
+    const session = lastDoneSession;
+    if (!session) return false;
+    if (!currentUser) {
+      if (!silent) setTalkStatus('Log in to keep your answers under your name.');
+      return false;
+    }
+    const displayed = renderedTalk && renderedTalk.sessionId === session.id ? renderedTalk : null;
     syncDonePagesFromInputs();
     persistState();
     const minutes = Math.max(0, Math.min(600, Math.round(
       Number(el.minutesRead && el.minutesRead.value)
-      || Number(lastDoneSession.minutes)
-      || Number(lastDoneSession.minutesSuggested)
+      || Number(session.minutes)
+      || Number(session.minutesSuggested)
       || 0
     )));
-    const result = await saveReadingToServer(lastDoneSession, minutes);
+    let sentAnswer = '';
+    let sentEntryFound = false;
+    const result = await queueSessionSave(() => {
+      const outgoing = displayed && Array.isArray(session.talk)
+        ? session.talk.find((item) => item.key === displayed.keyId && item.prompt === displayed.prompt)
+        : null;
+      sentEntryFound = !!outgoing;
+      sentAnswer = outgoing ? outgoing.answer : '';
+      return saveReadingToServer(session, minutes);
+    });
     if (result && result.error) {
-      if (!silent) setTalkStatus('Saved on this iPad. It will save to your log when you are back online.');
-      return true;
+      talkLastSynced = '';
+      if (lastDoneSession === session && renderedTalk === displayed) {
+        setTalkStatus('Saved on this iPad. It will save to ' + childName() + '’s log when you are back online.');
+      }
+      return false;
     }
-    lastDoneSession.minutes = minutes;
-    lastDoneSession._saved = true;
+    session.minutes = minutes;
+    session._saved = true;
     persistState();
     updateStats();
     if (result && result.certificateEarnedNow) {
@@ -2384,13 +2452,89 @@
       }
       openCertificate();
     }
-    if (!silent) {
-      if (el.minutesStatus) {
-        el.minutesStatus.textContent = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
+    if (displayed) {
+      const latestEntry = Array.isArray(session.talk)
+        ? session.talk.find((item) => item.key === displayed.keyId && item.prompt === displayed.prompt)
+        : null;
+      const latestAnswer = latestEntry ? latestEntry.answer : '';
+      if (latestAnswer === sentAnswer) {
+        talkLastSynced = currentTalkSignature(displayed.keyId, displayed.prompt, sentAnswer);
       }
-      setTalkStatus('Saved your idea to your reading log.');
+      if (lastDoneSession === session && renderedTalk === displayed && !talkSaveTimer && latestAnswer === sentAnswer) {
+        if (!silent && el.minutesStatus) {
+          el.minutesStatus.textContent = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
+        }
+        setTalkStatus(sentEntryFound
+          ? 'Saved under ' + childName() + '’s reading log.'
+          : 'Answer removed from your reading log.');
+      }
     }
     return true;
+  }
+
+  function syncTalkAnswer(silent) {
+    const run = () => performTalkSync(silent);
+    talkSyncQueue = talkSyncQueue.then(run, run);
+    return talkSyncQueue;
+  }
+
+  async function saveTalkAnswer(silent, options) {
+    if (!lastDoneSession || !renderedTalk) return false;
+    const opts = options || {};
+    stopTalkVoice();
+    if (talkSaveTimer) {
+      window.clearTimeout(talkSaveTimer);
+      talkSaveTimer = null;
+    }
+    const hadSaved = Array.isArray(lastDoneSession.talk)
+      && lastDoneSession.talk.some((item) => item.key === renderedTalk.keyId && item.prompt === renderedTalk.prompt);
+    captureTalkAnswer();
+    const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
+    if (!answer && !hadSaved) {
+      if (!silent) {
+        setTalkStatus('Type your answer first, or tap Answer by voice.');
+        if (el.talkAnswer) el.talkAnswer.focus();
+      }
+      return false;
+    }
+    if (!opts.force) {
+      const signature = currentTalkSignature(renderedTalk.keyId, renderedTalk.prompt, answer);
+      if (signature === talkLastSynced && lastDoneSession._saved) {
+        return true;
+      }
+    }
+    if (!currentUser) {
+      if (!silent) openProfileDialog();
+      setTalkStatus('Log in to keep your answers under your name.');
+      return false;
+    }
+    if (!silent) setTalkStatus('Saving under ' + childName() + '’s reading log...');
+    return syncTalkAnswer(silent);
+  }
+
+  function queueTalkAutosave() {
+    if (!lastDoneSession || !renderedTalk) return;
+    const captured = captureTalkAnswer();
+    if (!captured.changed) return;
+    if (talkSaveTimer) window.clearTimeout(talkSaveTimer);
+    if (!currentUser) {
+      setTalkStatus('Log in to keep your answers under your name.');
+      return;
+    }
+    setTalkStatus(captured.empty
+      ? 'Removing your answer from ' + childName() + '’s log...'
+      : 'Saving under ' + childName() + '’s reading log...');
+    talkSaveTimer = window.setTimeout(() => {
+      talkSaveTimer = null;
+      saveTalkAnswer(true);
+    }, 900);
+  }
+
+  function flushTalkAutosave() {
+    if (!talkSaveTimer) return Promise.resolve(true);
+    window.clearTimeout(talkSaveTimer);
+    talkSaveTimer = null;
+    return saveTalkAnswer(true);
   }
 
   function readAgainFromDone() {
@@ -3225,6 +3369,7 @@
 
   function renderLog() {
     if (!el.logBody) return;
+    if (el.logTitle) el.logTitle.textContent = currentUser ? childName() + '’s reading log' : 'My reading log';
     el.logBody.replaceChildren();
     if (currentUser && !accountLogLoaded) {
       el.logSummary.textContent = 'Loading your reading log...';
@@ -3297,7 +3442,8 @@
 
         if (Array.isArray(session.talk) && session.talk.length) {
           const talkDetails = makeNode('details', 'log-entry__talk');
-          talkDetails.appendChild(makeNode('summary', '', 'Talk about your reading'));
+          const talkCount = session.talk.length;
+          talkDetails.appendChild(makeNode('summary', '', 'Talk about your reading (' + talkCount + (talkCount === 1 ? ' answer)' : ' answers)')));
           const talkList = makeNode('ul', 'log-entry__talk-list');
           session.talk.forEach((entry) => {
             const talkItem = makeNode('li');
@@ -3329,6 +3475,8 @@
     stopQuizVoice();
     stopTalkVoice();
     if (currentUser) {
+      if (talkSaveTimer) await flushTalkAutosave();
+      await talkSyncQueue;
       accountLogLoaded = false;
       accountLogError = '';
     }
@@ -3470,6 +3618,10 @@
       }
     }
     if (screen !== 'done' && el.confetti) el.confetti.replaceChildren();
+    if (screen !== 'done') {
+      flushTalkAutosave();
+      renderedTalk = null;
+    }
 
     if (screen === 'passage' && !activePassage) screen = 'library';
     if (screen === 'quiz' && !activeQuiz) screen = 'library';
@@ -3673,11 +3825,15 @@
         syncDonePagesFromInputs();
       });
     });
-    if (el.talkSave) el.talkSave.addEventListener('click', () => saveTalkAnswer(false));
+    if (el.talkSave) el.talkSave.addEventListener('click', () => saveTalkAnswer(false, { force: true }));
+    if (el.talkAnswer) {
+      el.talkAnswer.addEventListener('input', queueTalkAutosave);
+      el.talkAnswer.addEventListener('blur', () => { if (talkSaveTimer) flushTalkAutosave(); });
+    }
     if (el.talkNext) {
       el.talkNext.addEventListener('click', async () => {
         stopTalkVoice();
-        if (el.talkAnswer && el.talkAnswer.value.trim()) await saveTalkAnswer(true);
+        await saveTalkAnswer(true);
         const wrapped = talkKeyIndex >= COMPREHENSION_KEYS.length - 1;
         const previousGenerated = Array.isArray(talkQuestions)
           ? talkQuestions.map((item) => item && item.prompt).filter(Boolean)
@@ -3899,6 +4055,7 @@
       }
     });
     window.addEventListener('pagehide', () => {
+      flushTalkAutosave();
       stopListening();
       stopSpeaking();
       stopTalkVoice();
