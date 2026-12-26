@@ -1281,6 +1281,14 @@ function normaliseReadingLogInput(body) {
   const correct = Math.min(questionCount, Math.max(0, Math.round(Number(body.correct) || 0)));
   const points = Math.min(10000, Math.max(0, Math.round(Number(body.points) || 0)));
   const passed = body.passed === false ? 0 : 1;
+  const talk = Array.isArray(body.talk)
+    ? body.talk.slice(0, 14).map((item) => ({
+      key: cleanText(item && item.key, 40),
+      name: cleanText(item && item.name, 80),
+      prompt: cleanText(item && item.prompt, 240),
+      answer: cleanText(item && item.answer, 600),
+    })).filter((item) => item.key && item.answer)
+    : undefined;
   return {
     id: cleanText(body.id, 120) || makeId('log'),
     kind,
@@ -1300,6 +1308,7 @@ function normaliseReadingLogInput(body) {
       bonus: Number(body.bonus) || 0,
       pages: Number(body.pages) || 0,
       breakdown: body.breakdown && typeof body.breakdown === 'object' ? body.breakdown : undefined,
+      talk,
     }).slice(0, 8000),
     createdAt: cleanText(body.createdAt, 40) || nowIso(),
   };
@@ -1416,6 +1425,7 @@ async function handleReadingLogSave(request, env) {
     `INSERT INTO reading_log (id, user_id, kind, book_title, author, page_from, page_to, minutes, score, correct, question_count, points, passed, source_note, details_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
+      book_title=excluded.book_title, author=excluded.author, page_from=excluded.page_from, page_to=excluded.page_to,
       minutes=excluded.minutes, score=excluded.score, correct=excluded.correct, question_count=excluded.question_count,
       points=excluded.points, passed=excluded.passed, source_note=excluded.source_note, details_json=excluded.details_json`,
     entry.id, user.id, entry.kind, entry.bookTitle, entry.author, entry.pageFrom, entry.pageTo, entry.minutes,

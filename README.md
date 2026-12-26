@@ -4,7 +4,7 @@ An iPad-friendly reading companion and installable PWA. A child can read a story
 
 **Live:** https://reading.humangood.ai (also https://reading-buddy.dwayneprimeau.workers.dev).
 
-Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` genre, app-screen scope). No accounts, no ads, no child analytics. Progress lives in the browser.
+Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` genre, app-screen scope). No ads, no child analytics. Each child signs up with a name, username and 4–6 digit PIN; reading progress and minutes are stored per account in Cloudflare D1, and the app stays locked until someone logs in.
 
 ## What is in the app
 
@@ -12,7 +12,10 @@ Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` gen
 - **Ask Buddy for a new story** asks the backend for a fresh story and three questions at the chosen level and topic.
 - **I read my own book** takes a title, optional author and a page range. Buddy first checks bundled page notes for the exact range. If the range is not covered it asks the backend to check the web. If the pages cannot be verified Buddy says so honestly and offers to let the child tell what happened instead.
 - **Tell Buddy instead** is the original retell flow: dictate or type the retelling, hear “Well done!”, get a story score and points.
-- **Reading log** stores every finished session, exports it as JSON and can clear it.
+- **Questions and reread** asks three questions by tap or voice. Getting one or fewer right prompts the child to read the story again instead of celebrating; the attempt is still logged.
+- **Minutes, pages and certificate** asks how long the child read and which pages (for an own book or retell), prefilled from the session. Saving updates the individual’s account total; 60 total minutes unlocks a printable “Congratulations, you’ve read 60 minutes” certificate.
+- **Talk about your reading** offers open-ended prompts based on the seven keys of comprehension from Susan Zimmermann and Chryse Hutchins (*7 Keys to Comprehension*). Answers can be typed or spoken and are saved with the session.
+- **Reading log** loads the signed-in account’s D1 history (minutes, pages, books, scores and Talk answers) and exports it as JSON.
 
 ### Scoring
 
@@ -64,9 +67,15 @@ All endpoints return JSON.
 - `POST /api/questions` with `{ title, author?, pageFrom, pageTo }`
   - success: `{ ok: true, found: true, data: { title, author, pageFrom, pageTo, sourceNote, sources, questions, source: "web" } }`
   - honest miss: `{ ok: true, found: false, reason: "not-verified" | "no-research" | "no-key", message }`
+- `POST /api/auth/signup` with `{ name, username, pin }` → `{ ok: true, user, totals }` (sets an HttpOnly session cookie)
+- `POST /api/auth/login` with `{ username, pin }` → `{ ok: true, user, totals }`
+- `POST /api/auth/logout` → `{ ok: true }`
+- `GET /api/auth/me` → `{ ok: true, user, totals }` (or `user: null` when signed out)
+- `GET /api/reading/log` → `{ ok: true, sessions, totals }` for the signed-in account
+- `POST /api/reading/log` saves or updates one session, including minutes, page range and Talk answers, and returns `{ ok: true, totals, certificateEarnedNow }`
 - errors: `{ ok: false, error: { code, message } }` with `400`, `413`, `415`, `429`, `502` or `503`
 
-The backend never accepts a page range wider than 200 pages and never guesses page-specific answers when it cannot find matching evidence.
+The backend never accepts a page range wider than 200 pages and never guesses page-specific answers when it cannot find matching evidence. Account passwords are stored as PBKDF2 hashes with a per-user salt; only the hash of the session token is stored in D1.
 
 ## Tests
 
@@ -118,6 +127,7 @@ AGENTS.md                                contributor notes
 ## Privacy and safety notes
 
 - Runtime API keys live only in Worker secrets or `backend/.dev.vars`; the browser only sees `config.js` with an optional `apiBase`.
-- Child progress (book titles, answers, retellings) stays in `localStorage` on the device. Only an own-book title, optional author and page range are sent to the backend when a range is not in the bundled notes.
-- The reading log export contains the full local history. Treat it as personal data.
+- Each child’s reading log (book titles, minutes, pages, quiz answers, retellings and Talk answers) is stored in D1 scoped to their account, and a copy of recent sessions stays in `localStorage` for offline use.
+- Only an own-book title, optional author and page range are sent to the backend when a range is not in the bundled notes.
+- The reading log export contains the account’s reading history. Treat it as personal data.
 - Book lookup is deliberately cautious: an unverified edition or page mapping returns an honest miss so Buddy never quizzes on pages the child did not read.

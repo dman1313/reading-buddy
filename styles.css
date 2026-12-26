@@ -2229,7 +2229,27 @@ body.auth-locked .skip-link {
 .minutes-panel__label { font-weight: 600; }
 .minutes-panel__row { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; }
 .minutes-panel__unit { color: var(--color-ink-soft); }
+.minutes-panel__pages { display: grid; gap: var(--space-xs); }
+.minutes-panel__page-label { color: var(--color-ink-soft); font-size: var(--text-sm); }
 .input--short { width: 7rem; }
+
+/* Talk about your reading: the 7 Keys to Comprehension */
+.talk-panel { margin-top: var(--space-lg); padding: var(--space-md); border: 1px solid var(--color-rule); background: var(--color-paper); display: grid; gap: var(--space-sm); }
+.talk-panel__title { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); }
+.talk-panel__key { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-soft); }
+.talk-panel__prompt { margin: 0; font-size: var(--text-lg); }
+.talk-panel__answer { min-height: 84px; padding: var(--space-sm) var(--space-md); line-height: 1.45; resize: vertical; }
+.talk-panel__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
+.talk-panel__actions .is-listening { background: var(--color-coral-soft); border-color: var(--color-coral-deep); }
+.talk-panel__status { margin: 0; font-size: var(--text-sm); color: var(--color-ink-soft); }
+
+/* Reading log additions */
+.log-error { margin: var(--space-sm) 0; color: var(--color-error-deep); font-size: var(--text-sm); }
+.log-entry__talk { margin-top: var(--space-xs); font-size: var(--text-sm); }
+.log-entry__talk summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.log-entry__talk-list { margin: var(--space-xs) 0 0; padding-left: 1.1rem; display: grid; gap: var(--space-xs); }
+.log-entry__talk-prompt { margin: 0; color: var(--color-ink-soft); }
+.log-entry__talk-answer { margin: 0; }
 .reread-panel { margin-top: var(--space-lg); padding: var(--space-md); border: 1px solid var(--color-coral-deep); background: var(--color-coral-soft); display: grid; gap: var(--space-sm); }
 .reread-panel__title { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); color: var(--color-coral-deep); }
 .reread-panel__text { margin: 0; }

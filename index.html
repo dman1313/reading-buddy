@@ -554,9 +554,37 @@
                 <div class="minutes-panel__row">
                   <input class="input input--short" id="minutes-read" type="number" min="0" max="600" step="1" inputmode="numeric" value="0" />
                   <span class="minutes-panel__unit">minutes</span>
+                </div>
+                <div class="minutes-panel__pages" id="minutes-pages-row">
+                  <span class="minutes-panel__label">What pages did you read?</span>
+                  <div class="minutes-panel__row">
+                    <label class="minutes-panel__page-label" for="minutes-page-from">From</label>
+                    <input class="input input--short" id="minutes-page-from" type="number" min="1" max="9999" step="1" inputmode="numeric" />
+                    <label class="minutes-panel__page-label" for="minutes-page-to">to</label>
+                    <input class="input input--short" id="minutes-page-to" type="number" min="1" max="9999" step="1" inputmode="numeric" />
+                  </div>
+                </div>
+                <div class="minutes-panel__row">
                   <button class="btn btn--stock btn--small" id="save-minutes" type="button">Save minutes</button>
                 </div>
                 <p class="minutes-panel__status" id="minutes-status" role="status" aria-live="polite"></p>
+              </div>
+
+              <div class="talk-panel" id="talk-panel">
+                <p class="talk-panel__title">Talk about your reading</p>
+                <p class="talk-panel__key" id="talk-key-label">Key 1 of 7: Create mental images</p>
+                <p class="talk-panel__prompt" id="talk-prompt">What picture did you make in your mind while you read?</p>
+                <label class="visually-hidden" for="talk-answer">Your idea</label>
+                <textarea class="input talk-panel__answer" id="talk-answer" rows="2" maxlength="600" placeholder="Say or type what you think."></textarea>
+                <div class="talk-panel__actions">
+                  <button class="btn btn--stock btn--small" id="talk-mic" type="button" aria-pressed="false">
+                    <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
+                    <span id="talk-mic-label">Answer by voice</span>
+                  </button>
+                  <button class="btn btn--quiet btn--small" id="talk-next" type="button">Another question</button>
+                  <button class="btn btn--stock btn--small" id="talk-save" type="button">Save my idea</button>
+                </div>
+                <p class="talk-panel__status" id="talk-status" role="status" aria-live="polite"></p>
               </div>
 
               <div class="certificate-banner" id="certificate-banner" hidden>
@@ -720,7 +748,7 @@
         <details class="grownups">
           <summary>For grown-ups</summary>
           <div class="grownups__panel">
-            <p class="grownups__note">Progress stays on this iPad unless you export it. Tip: in Safari, tap Share, then Add to Home Screen, so Reading Buddy opens like an app.</p>
+            <p class="grownups__note">Your reading is saved to your account. You can export a copy here. Tip: in Safari, tap Share, then Add to Home Screen, so Reading Buddy opens like an app.</p>
             <div class="grownups__actions">
               <button class="btn btn--stock btn--small" id="export-log" type="button">Export reading log</button>
               <button class="btn btn--quiet btn--small grownups__clear" id="clear-log" type="button">Clear all progress</button>

@@ -12,10 +12,28 @@
   const CERTIFICATE_MINUTES = 60;
   const REREAD_MAX_CORRECT = 1;
 
+  // The 7 Keys to Comprehension from Susan Zimmermann and Chryse Hutchins (2003).
+  const COMPREHENSION_KEYS = [
+    { id: 'images', name: 'Create mental images', prompt: 'What picture did you make in your mind while you read?' },
+    { id: 'background', name: 'Use background knowledge', prompt: 'What did this remind you of in your own life or in another book?' },
+    { id: 'questions', name: 'Ask questions', prompt: 'What did you wonder about while you were reading?' },
+    { id: 'inferences', name: 'Make inferences', prompt: 'What did you figure out that the book did not say out loud?' },
+    { id: 'importance', name: 'Determine the most important ideas', prompt: 'What was the most important part of what you read?' },
+    { id: 'synthesis', name: 'Synthesize information', prompt: 'What is the big idea of what you read today?' },
+    { id: 'fixup', name: 'Use fix-up strategies', prompt: 'What did you do when something was tricky or confusing?' },
+  ];
+
   let currentUser = null;
   let accountTotals = null;
+  let accountLog = [];
+  let accountLogLoaded = false;
+  let accountLogError = '';
   let pendingCertificate = null;
   let lastDoneSession = null;
+  let talkKeyIndex = 0;
+  let renderedTalkSessionId = null;
+  let talkRecognition = null;
+  let talkListening = false;
 
   const runtimeConfig = window.READING_BUDDY_CONFIG && typeof window.READING_BUDDY_CONFIG === 'object'
     ? window.READING_BUDDY_CONFIG
@@ -43,8 +61,10 @@
     topProfile: $('top-profile'),
     topProfileLabel: $('top-profile-label'),
     statPoints: $('stat-points'),
+    statMinutes: $('stat-minutes'),
     statStreak: $('stat-streak'),
     statBooks: $('stat-books'),
+    homeProgressNote: $('home-progress-note'),
     storageNote: $('storage-note'),
     startReading: $('start-reading'),
     ownBook: $('own-book'),
@@ -82,6 +102,9 @@
     quizExit: $('quiz-exit'),
     quizNext: $('quiz-next'),
     quizNextLabel: $('quiz-next-label'),
+    quizMic: $('quiz-mic'),
+    quizMicLabel: $('quiz-mic-label'),
+    quizVoiceStatus: $('quiz-voice-status'),
 
     lookupLoading: $('lookup-loading'),
     lookupTitle: $('lookup-title'),
@@ -157,8 +180,20 @@
     readAgainBtn: $('read-again-btn'),
     minutesPanel: $('minutes-panel'),
     minutesRead: $('minutes-read'),
+    minutesPagesRow: $('minutes-pages-row'),
+    minutesPageFrom: $('minutes-page-from'),
+    minutesPageTo: $('minutes-page-to'),
     saveMinutes: $('save-minutes'),
     minutesStatus: $('minutes-status'),
+    talkPanel: $('talk-panel'),
+    talkKeyLabel: $('talk-key-label'),
+    talkPrompt: $('talk-prompt'),
+    talkAnswer: $('talk-answer'),
+    talkMic: $('talk-mic'),
+    talkMicLabel: $('talk-mic-label'),
+    talkNext: $('talk-next'),
+    talkSave: $('talk-save'),
+    talkStatus: $('talk-status'),
     certificateBanner: $('certificate-banner'),
     certificateBannerText: $('certificate-banner-text'),
     openCertificate: $('open-certificate'),
@@ -325,11 +360,32 @@
     return out.slice(0, 4);
   }
 
+  function sanitizeTalk(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      const key = cleanText(item.key, 40);
+      const answer = cleanText(item.answer, 600);
+      if (!key || !answer) return;
+      const known = COMPREHENSION_KEYS.find((entry) => entry.id === key);
+      out.push({
+        key,
+        name: cleanText(item.name, 80) || (known ? known.name : ''),
+        prompt: cleanText(item.prompt, 240) || (known ? known.prompt : ''),
+        answer,
+      });
+    });
+    return out.slice(-14);
+  }
+
   function sanitizeSession(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const created = new Date(raw.createdAt);
     const createdAt = Number.isNaN(created.getTime()) ? new Date().toISOString() : created.toISOString();
     const id = typeof raw.id === 'string' && raw.id ? raw.id : makeId();
+    const minutes = clampInt(raw.minutes, 0, 600, 0);
+    const talk = sanitizeTalk(raw.talk);
 
     if (raw.kind === 'story' || raw.kind === 'book') {
       const book = cleanText(raw.book != null ? raw.book : raw.title, 90);
@@ -355,6 +411,8 @@
         feedback: cleanText(raw.feedback, 240) || quizFeedback(correct),
         sourceNote: cleanText(raw.sourceNote, 320),
         sources: sanitizeSources(raw.sources),
+        minutes,
+        talk,
       };
 
       if (raw.kind === 'story') {
@@ -418,6 +476,8 @@
       bonus: clampInt(raw.bonus, 0, 5, 0),
       points,
       feedback: cleanText(raw.feedback, 240),
+      minutes,
+      talk,
     };
   }
 
@@ -1664,10 +1724,12 @@
     if (el.homeProgressNote) {
       if (signedIn && accountTotals) {
         const mins = accountTotals.totalMinutes || 0;
+        const minsLabel = mins + (mins === 1 ? ' minute' : ' minutes');
         if (accountTotals.certificateEarned) {
-          el.homeProgressNote.textContent = 'You have read ' + mins + ' minutes. Your 60-minute certificate is ready!';
+          el.homeProgressNote.textContent = 'You have read ' + minsLabel + '. Your 60-minute certificate is ready!';
         } else {
-          el.homeProgressNote.textContent = 'You have read ' + mins + ' minutes. ' + Math.max(0, CERTIFICATE_MINUTES - mins) + ' more minutes until your certificate.';
+          const left = Math.max(0, CERTIFICATE_MINUTES - mins);
+          el.homeProgressNote.textContent = 'You have read ' + minsLabel + '. ' + left + (left === 1 ? ' more minute' : ' more minutes') + ' until your certificate.';
         }
       } else {
         el.homeProgressNote.textContent = 'Log in to save your reading and earn a 60-minute certificate.';
@@ -1732,6 +1794,9 @@
       const data = await apiPost('/api/auth/signup', { name, username, pin });
       currentUser = data.user;
       accountTotals = data.totals;
+      accountLog = [];
+      accountLogLoaded = false;
+      accountLogError = '';
       renderAccount();
       showAuthTab('login');
       el.authSignup.reset();
@@ -1752,6 +1817,9 @@
       const data = await apiPost('/api/auth/login', { username, pin });
       currentUser = data.user;
       accountTotals = data.totals;
+      accountLog = [];
+      accountLogLoaded = false;
+      accountLogError = '';
       renderAccount();
       closeProfileDialog();
       announce('Logged in as ' + currentUser.name + '.');
@@ -1764,6 +1832,9 @@
     try { await apiPost('/api/auth/logout', {}); } catch (_e) {}
     currentUser = null;
     accountTotals = null;
+    accountLog = [];
+    accountLogLoaded = false;
+    accountLogError = '';
     lastResult = null;
     activeQuiz = null;
     activePassage = null;
@@ -1774,6 +1845,7 @@
     stopListening();
     stopSpeaking();
     stopQuizVoice();
+    stopTalkVoice();
     resetQuizState();
     draft = emptyDraft();
     saveDraft();
@@ -1805,6 +1877,7 @@
       bonus: session.bonus || 0,
       pages: session.pages || 0,
       breakdown: session.breakdown || null,
+      talk: Array.isArray(session.talk) ? session.talk : [],
       createdAt: session.createdAt || new Date().toISOString(),
     };
   }
@@ -1926,6 +1999,16 @@
     try { rec.start(); } catch (_e) { stopQuizVoice(); setQuizVoiceUi(false, 'Could not start voice answer. Tap an answer instead.'); }
   }
 
+  function syncDonePagesFromInputs() {
+    if (!lastDoneSession || lastDoneSession.kind === 'story') return;
+    const from = parsePage(el.minutesPageFrom && el.minutesPageFrom.value);
+    const to = parsePage(el.minutesPageTo && el.minutesPageTo.value);
+    if (from === null || to === null || to < from) return;
+    lastDoneSession.pageFrom = from;
+    lastDoneSession.pageTo = to;
+    lastDoneSession.pages = to - from + 1;
+  }
+
   async function autoSaveDoneSession(session) {
     if (!session || !currentUser || session._saved) return;
     const minutes = Math.max(0, Math.min(600, Math.round(Number(el.minutesRead && el.minutesRead.value) || Number(session.minutesSuggested) || 0)));
@@ -1934,7 +2017,7 @@
     if (result && !result.error) {
       session._saved = true;
       session.minutes = minutes;
-      saveState();
+      persistState();
       if (el.minutesStatus) el.minutesStatus.textContent = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
       if (result.certificateEarnedNow) {
         if (el.certificateBanner) {
@@ -1955,6 +2038,7 @@
       if (el.minutesStatus) el.minutesStatus.textContent = 'Log in first, then save your minutes.';
       return;
     }
+    syncDonePagesFromInputs();
     const minutes = Math.max(0, Math.min(600, Math.round(Number(el.minutesRead && el.minutesRead.value) || 0)));
     if (el.saveMinutes) el.saveMinutes.disabled = true;
     if (el.minutesStatus) el.minutesStatus.textContent = 'Saving...';
@@ -1965,12 +2049,12 @@
       return;
     }
     lastDoneSession.minutes = minutes;
-    saveState();
+    lastDoneSession._saved = true;
+    persistState();
     updateStats();
-    if (el.minutesStatus) {
-      el.minutesStatus.textContent = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
-    }
+    const savedMessage = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
     if (result && result.certificateEarnedNow) {
+      if (el.minutesStatus) el.minutesStatus.textContent = savedMessage;
       if (el.certificateBanner) {
         el.certificateBanner.hidden = false;
         if (el.certificateBannerText) el.certificateBannerText.textContent = 'Congratulations, ' + friendlyName() + '! You have read 60 minutes.';
@@ -1978,7 +2062,139 @@
       openCertificate();
     } else {
       renderDone(lastDoneSession);
+      if (el.minutesStatus) el.minutesStatus.textContent = savedMessage;
     }
+  }
+
+  function setTalkStatus(message) {
+    if (el.talkStatus) el.talkStatus.textContent = message || '';
+  }
+
+  function updateTalkMicUi() {
+    if (el.talkMic) {
+      el.talkMic.setAttribute('aria-pressed', talkListening ? 'true' : 'false');
+      el.talkMic.classList.toggle('is-listening', talkListening);
+    }
+    if (el.talkMicLabel) el.talkMicLabel.textContent = talkListening ? 'Listening...' : 'Answer by voice';
+  }
+
+  function stopTalkVoice() {
+    const active = talkRecognition;
+    talkRecognition = null;
+    talkListening = false;
+    if (active) {
+      try { active.onresult = null; active.onerror = null; active.onend = null; active.stop(); } catch (_e) {}
+    }
+    updateTalkMicUi();
+  }
+
+  function toggleTalkVoice() {
+    if (talkListening) { stopTalkVoice(); setTalkStatus('Tap the mic again when you are ready to talk.'); return; }
+    if (!el.talkAnswer) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      setTalkStatus('Voice answers are not available on this browser. You can type your idea.');
+      return;
+    }
+    stopListening();
+    stopQuizVoice();
+    const rec = new SR();
+    talkRecognition = rec;
+    rec.lang = getRecognitionLang();
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    talkListening = true;
+    updateTalkMicUi();
+    setTalkStatus('Listening... say your idea.');
+    rec.onresult = (event) => {
+      let heard = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        const piece = event.results[i] && event.results[i][0] ? event.results[i][0].transcript : '';
+        heard += ' ' + piece;
+      }
+      heard = cleanText(heard, 600);
+      if (heard) {
+        const current = el.talkAnswer.value.trim();
+        el.talkAnswer.value = (current ? current + ' ' : '') + heard;
+      }
+      stopTalkVoice();
+      setTalkStatus('Heard you. Tap Save my idea when you are ready.');
+    };
+    rec.onerror = () => {
+      stopTalkVoice();
+      setTalkStatus('I did not catch that. You can type your idea or try the mic again.');
+    };
+    rec.onend = () => {
+      if (talkRecognition === rec) {
+        talkRecognition = null;
+        talkListening = false;
+        updateTalkMicUi();
+      }
+    };
+    try { rec.start(); } catch (_e) {
+      stopTalkVoice();
+      setTalkStatus('Could not start the mic. You can type your idea.');
+    }
+  }
+
+  function renderTalkPrompt(session) {
+    if (!el.talkPanel || !session) return;
+    const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
+    if (el.talkKeyLabel) el.talkKeyLabel.textContent = 'Key ' + ((talkKeyIndex % COMPREHENSION_KEYS.length) + 1) + ' of ' + COMPREHENSION_KEYS.length + ': ' + key.name;
+    if (el.talkPrompt) el.talkPrompt.textContent = key.prompt;
+    const saved = Array.isArray(session.talk) ? session.talk.find((item) => item.key === key.id) : null;
+    if (el.talkAnswer) el.talkAnswer.value = saved ? saved.answer : '';
+    setTalkStatus(saved ? 'Saved to your reading log.' : 'No wrong answers. Say or type what you think.');
+    stopTalkVoice();
+    updateTalkMicUi();
+  }
+
+  async function saveTalkAnswer(silent) {
+    if (!lastDoneSession) return false;
+    stopTalkVoice();
+    const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
+    const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
+    if (!answer) {
+      if (!silent) setTalkStatus('Type or say an idea first.');
+      return false;
+    }
+    const talk = Array.isArray(lastDoneSession.talk) ? lastDoneSession.talk.slice() : [];
+    const entry = { key: key.id, name: key.name, prompt: key.prompt, answer };
+    const index = talk.findIndex((item) => item.key === key.id);
+    if (index >= 0) talk[index] = entry;
+    else talk.push(entry);
+    lastDoneSession.talk = talk;
+    syncDonePagesFromInputs();
+    persistState();
+    const minutes = Math.max(0, Math.min(600, Math.round(
+      Number(el.minutesRead && el.minutesRead.value)
+      || Number(lastDoneSession.minutes)
+      || Number(lastDoneSession.minutesSuggested)
+      || 0
+    )));
+    const result = await saveReadingToServer(lastDoneSession, minutes);
+    if (result && result.error) {
+      if (!silent) setTalkStatus('Saved on this iPad. It will save to your log when you are back online.');
+      return true;
+    }
+    lastDoneSession.minutes = minutes;
+    lastDoneSession._saved = true;
+    persistState();
+    updateStats();
+    if (result && result.certificateEarnedNow) {
+      if (el.certificateBanner) {
+        el.certificateBanner.hidden = false;
+        if (el.certificateBannerText) el.certificateBannerText.textContent = 'Congratulations, ' + friendlyName() + '! You have read 60 minutes.';
+      }
+      openCertificate();
+    }
+    if (!silent) {
+      if (el.minutesStatus) {
+        el.minutesStatus.textContent = 'Saved! Total minutes: ' + ((accountTotals && accountTotals.totalMinutes) || 0) + '.';
+      }
+      setTalkStatus('Saved your idea to your reading log.');
+    }
+    return true;
   }
 
   function readAgainFromDone() {
@@ -2622,14 +2838,31 @@
     }
     if (el.readAnother) el.readAnother.hidden = needsReread;
 
-    // Minutes
+    // Minutes and pages
     if (el.minutesPanel) {
       el.minutesPanel.hidden = false;
       const suggested = session.kind === 'story' ? (Number(session.minutesSuggested) || 1) : Math.max(1, Math.round((Number(session.pages) || 1) * 1.5));
-      if (el.minutesRead && (!el.minutesRead.value || el.minutesRead.value === '0')) el.minutesRead.value = String(Math.max(0, suggested));
-      if (el.minutesStatus) {
-        el.minutesStatus.textContent = currentUser ? 'Save your minutes to track your 60-minute certificate.' : 'Log in to save your minutes and earn a certificate.';
+      const shownMinutes = session._saved && Number.isFinite(Number(session.minutes)) ? Number(session.minutes) : suggested;
+      if (el.minutesRead) el.minutesRead.value = String(Math.max(0, shownMinutes));
+      const showPages = session.kind !== 'story';
+      if (el.minutesPagesRow) el.minutesPagesRow.hidden = !showPages;
+      if (showPages) {
+        if (el.minutesPageFrom) el.minutesPageFrom.value = String(session.pageFrom || '');
+        if (el.minutesPageTo) el.minutesPageTo.value = String(session.pageTo || '');
       }
+      if (el.minutesStatus) {
+        el.minutesStatus.textContent = currentUser ? 'Check your minutes and pages, then tap Save minutes.' : 'Log in to save your minutes and earn a certificate.';
+      }
+    }
+
+    // Talk about your reading: the 7 Keys to Comprehension
+    if (el.talkPanel) {
+      el.talkPanel.hidden = false;
+      if (renderedTalkSessionId !== session.id) {
+        renderedTalkSessionId = session.id;
+        talkKeyIndex = 0;
+      }
+      renderTalkPrompt(session);
     }
 
     // Certificate
@@ -2741,15 +2974,83 @@
     return node;
   }
 
+  function serverSessionForLog(row) {
+    const details = row && row.details && typeof row.details === 'object' ? row.details : {};
+    return {
+      id: row.id,
+      kind: row.kind,
+      book: row.bookTitle || row.book || 'My book',
+      author: row.author || '',
+      pageFrom: row.pageFrom || '',
+      pageTo: row.pageTo || '',
+      minutes: Number(row.minutes) || 0,
+      score: Number(row.score) || 0,
+      correct: Number(row.correct) || 0,
+      questionCount: Number(row.questionCount) || 0,
+      points: Number(row.points) || 0,
+      passed: row.passed !== false,
+      sourceNote: row.sourceNote || '',
+      createdAt: row.createdAt,
+      questions: Array.isArray(details.questions) ? details.questions : [],
+      bonus: Number(details.bonus) || 0,
+      pages: Number(details.pages) || 0,
+      breakdown: details.breakdown && typeof details.breakdown === 'object' ? details.breakdown : null,
+      talk: sanitizeTalk(details.talk),
+    };
+  }
+
+  async function loadAccountLog() {
+    if (!currentUser) {
+      accountLog = [];
+      accountLogLoaded = true;
+      accountLogError = '';
+      return;
+    }
+    try {
+      const data = await requestJson('/api/reading/log', { method: 'GET', timeoutMs: 15000 });
+      accountLog = Array.isArray(data.sessions) ? data.sessions.map(serverSessionForLog) : [];
+      accountLogLoaded = true;
+      accountLogError = '';
+      if (data.totals) {
+        accountTotals = data.totals;
+        renderAccount();
+      }
+    } catch (error) {
+      accountLogLoaded = true;
+      accountLogError = (error && error.message) || 'Buddy could not load your reading log.';
+    }
+  }
+
   function renderLog() {
     if (!el.logBody) return;
     el.logBody.replaceChildren();
-    const all = totals();
-    el.logSummary.textContent = all.books === 0
-      ? 'No books logged yet'
-      : formatNumber(all.books) + (all.books === 1 ? ' book logged' : ' books logged');
+    if (currentUser && !accountLogLoaded) {
+      el.logSummary.textContent = 'Loading your reading log...';
+      el.logBody.appendChild(makeNode('p', 'log-empty__title', 'Loading your reading log...'));
+      if (el.exportLog) el.exportLog.disabled = true;
+      if (el.clearLog) el.clearLog.disabled = true;
+      return;
+    }
+    const listSessions = currentUser ? accountLog : sessions;
+    if (currentUser && accountLogError) {
+      el.logBody.appendChild(makeNode('p', 'log-error', accountLogError));
+    }
 
-    if (!sessions.length) {
+    if (currentUser) {
+      const minutes = (accountTotals && accountTotals.totalMinutes) || 0;
+      const count = (accountTotals && accountTotals.sessionsCount) || listSessions.length;
+      el.logSummary.textContent = count === 0
+        ? 'No books logged yet'
+        : formatNumber(minutes) + (minutes === 1 ? ' minute read' : ' minutes read') +
+          ' across ' + formatNumber(count) + (count === 1 ? ' book or story.' : ' books and stories.');
+    } else {
+      const all = totals();
+      el.logSummary.textContent = all.books === 0
+        ? 'No books logged yet'
+        : formatNumber(all.books) + (all.books === 1 ? ' book logged' : ' books logged');
+    }
+
+    if (!listSessions.length) {
       const empty = document.createElement('div');
       empty.className = 'log-empty';
       empty.innerHTML =
@@ -2761,7 +3062,7 @@
     } else {
       const list = makeNode('ol', 'log-list');
       list.setAttribute('aria-label', 'Books you have logged');
-      const ordered = sessions.slice().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const ordered = listSessions.slice().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       ordered.forEach((session) => {
         const item = makeNode('li', 'log-entry');
         const top = makeNode('div', 'log-entry__top');
@@ -2777,8 +3078,9 @@
         time.dateTime = session.createdAt;
         meta.appendChild(time);
         if (session.kind === 'story') meta.appendChild(makeNode('span', '', 'Story'));
-        else if (session.kind === 'book') meta.appendChild(makeNode('span', '', pagesLabel(session.pageFrom, session.pageTo)));
         else meta.appendChild(makeNode('span', '', pagesLabel(session.pageFrom, session.pageTo)));
+        const minutes = Number(session.minutes) || 0;
+        meta.appendChild(makeNode('span', '', formatNumber(minutes) + (minutes === 1 ? ' minute' : ' minutes')));
         if (session.kind === 'story' || session.kind === 'book') {
           meta.appendChild(makeNode('span', '', 'Questions ' + session.correct + '/' + QUIZ_QUESTION_COUNT));
         }
@@ -2787,25 +3089,54 @@
 
         if (session.kind === 'story' || session.kind === 'book') {
           item.appendChild(makeNode('p', 'log-entry__story', session.correct + ' of ' + QUIZ_QUESTION_COUNT + ' questions right. ' + session.feedback));
-        } else {
+        } else if (session.transcript) {
           item.appendChild(makeNode('p', 'log-entry__story', session.transcript));
         }
+
+        if (Array.isArray(session.talk) && session.talk.length) {
+          const talkDetails = makeNode('details', 'log-entry__talk');
+          talkDetails.appendChild(makeNode('summary', '', 'Talk about your reading'));
+          const talkList = makeNode('ul', 'log-entry__talk-list');
+          session.talk.forEach((entry) => {
+            const talkItem = makeNode('li');
+            talkItem.appendChild(makeNode('strong', '', entry.name || entry.key));
+            talkItem.appendChild(makeNode('p', 'log-entry__talk-prompt', entry.prompt));
+            talkItem.appendChild(makeNode('p', 'log-entry__talk-answer', entry.answer));
+            talkList.appendChild(talkItem);
+          });
+          talkDetails.appendChild(talkList);
+          item.appendChild(talkDetails);
+        }
+
         list.appendChild(item);
       });
       el.logBody.appendChild(list);
     }
 
-    el.exportLog.disabled = sessions.length === 0;
-    el.clearLog.disabled = sessions.length === 0;
+    if (el.exportLog) el.exportLog.disabled = listSessions.length === 0;
+    if (el.clearLog) {
+      el.clearLog.hidden = !!currentUser;
+      el.clearLog.disabled = !!currentUser || sessions.length === 0;
+    }
   }
 
-  function openLog() {
+  async function openLog() {
     stopListening();
     stopSpeaking();
+    stopQuizVoice();
+    stopTalkVoice();
+    if (currentUser) {
+      accountLogLoaded = false;
+      accountLogError = '';
+    }
     renderLog();
     if (el.logDialog && !el.logDialog.open) {
       if (typeof el.logDialog.showModal === 'function') el.logDialog.showModal();
       else el.logDialog.setAttribute('open', '');
+    }
+    if (currentUser) {
+      await loadAccountLog();
+      if (el.logDialog && el.logDialog.open) renderLog();
     }
   }
 
@@ -2816,14 +3147,18 @@
   }
 
   function exportLog() {
-    if (!sessions.length) return;
+    const listSessions = currentUser ? accountLog : sessions;
+    if (!listSessions.length) return;
     const all = totals();
+    const totalPoints = (accountTotals && accountTotals.totalPoints) != null ? accountTotals.totalPoints : all.points;
     const payload = {
       app: 'Reading Buddy',
+      reader: currentUser ? currentUser.name : '',
       exportedAt: new Date().toISOString(),
-      totalPoints: all.points,
-      booksLogged: all.books,
-      sessions: sessions.slice().sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+      totalPoints,
+      totalMinutes: currentUser && accountTotals ? accountTotals.totalMinutes || 0 : all.minutes,
+      booksLogged: listSessions.length,
+      sessions: listSessions.slice().sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -2920,6 +3255,7 @@
     if (screen !== 'tell') stopListening();
     stopSpeaking();
     stopQuizVoice();
+    stopTalkVoice();
     if (screen !== 'lookup') stopLookupProgress();
     if (screen !== 'lookup' && lookupBusy) {
       lookupToken += 1;
@@ -3126,6 +3462,24 @@
     if (el.certificateCloseFoot) el.certificateCloseFoot.addEventListener('click', () => el.certificateDialog.close());
     if (el.certificatePrint) el.certificatePrint.addEventListener('click', () => window.print());
     if (el.saveMinutes) el.saveMinutes.addEventListener('click', saveMinutesForCurrentSession);
+    [el.minutesPageFrom, el.minutesPageTo].forEach((input) => {
+      if (!input) return;
+      input.addEventListener('input', () => {
+        const digits = input.value.replace(/\D/g, '').slice(0, 4);
+        if (input.value !== digits) input.value = digits;
+        syncDonePagesFromInputs();
+      });
+    });
+    if (el.talkSave) el.talkSave.addEventListener('click', () => saveTalkAnswer(false));
+    if (el.talkNext) {
+      el.talkNext.addEventListener('click', async () => {
+        stopTalkVoice();
+        if (el.talkAnswer && el.talkAnswer.value.trim()) await saveTalkAnswer(true);
+        talkKeyIndex = (talkKeyIndex + 1) % COMPREHENSION_KEYS.length;
+        if (lastDoneSession) renderTalkPrompt(lastDoneSession);
+      });
+    }
+    if (el.talkMic) el.talkMic.addEventListener('click', toggleTalkVoice);
     if (el.readAgainBtn) el.readAgainBtn.addEventListener('click', readAgainFromDone);
     if (el.quizMic) el.quizMic.addEventListener('click', toggleQuizVoice);
 
@@ -3330,11 +3684,13 @@
     window.addEventListener('pagehide', () => {
       stopListening();
       stopSpeaking();
+      stopTalkVoice();
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         stopListening();
         stopSpeaking();
+        stopTalkVoice();
       }
     });
   }
