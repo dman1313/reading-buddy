@@ -13,70 +13,98 @@
   const REREAD_MAX_CORRECT = 1;
 
   // The 7 Keys to Comprehension from Susan Zimmermann and Chryse Hutchins (2003).
-  // Each key has a bank of ready-made prompts so Talk works offline, while the
-  // backend can supply fresh prompts tailored to the child's book and history.
+  // Each key has a bank of generic prompts across three lenses: inside the book,
+  // outside the book, and teaching someone. The bank works offline; the backend
+  // supplies fresh prompts for the current lens, key and reading level.
+  const TALK_LENSES = {
+    inside: { id: 'inside', label: 'Inside the book' },
+    outside: { id: 'outside', label: 'Outside the book' },
+    teach: { id: 'teach', label: 'Teach someone' },
+  };
+  const TALK_LENS_ORDER = ['inside', 'outside', 'teach'];
   const COMPREHENSION_KEYS = [
     {
       id: 'images',
       name: 'Create mental images',
       prompts: [
-        'What picture did you make in your mind while you read?',
-        'Which part of the book made the clearest picture in your head? What could you see, hear or feel?',
-        'If you drew one scene from today’s reading, what would be in the picture?',
+        { lens: 'inside', text: 'What picture did you make in your mind while you read?' },
+        { lens: 'outside', text: 'What did the picture in your head remind you of from your own life?' },
+        { lens: 'teach', text: 'How would you teach a friend to make a movie in their mind while they read?' },
+        { lens: 'inside', text: 'Which words helped you see a clear picture in your head?' },
+        { lens: 'outside', text: 'If you drew one scene from today’s reading, what would be in the picture?' },
+        { lens: 'teach', text: 'What could you tell someone to help them picture a scene from their book?' },
       ],
     },
     {
       id: 'background',
       name: 'Use background knowledge',
       prompts: [
-        'What did this remind you of in your own life or in another book?',
-        'What did you already know about this topic before you started reading?',
-        'How did what you already know help you understand the story?',
+        { lens: 'inside', text: 'What did you already know that helped you understand part of the book?' },
+        { lens: 'outside', text: 'What did this remind you of in your own life or in another book?' },
+        { lens: 'teach', text: 'How would you teach someone to think about what they already know before reading?' },
+        { lens: 'inside', text: 'Which part of the book was easier because you knew something about it already?' },
+        { lens: 'outside', text: 'What did you already know about this topic that the book did not say?' },
+        { lens: 'teach', text: 'What could you tell a friend to help them connect a book to their own life?' },
       ],
     },
     {
       id: 'questions',
       name: 'Ask questions',
       prompts: [
-        'What did you wonder about while you were reading?',
-        'What question would you ask the author or a character?',
-        'What else would you like to find out after reading this?',
+        { lens: 'inside', text: 'What did you wonder about while you were reading?' },
+        { lens: 'outside', text: 'What would you like to find out about in the world after reading this?' },
+        { lens: 'teach', text: 'How would you teach a friend to ask questions while they read?' },
+        { lens: 'inside', text: 'What question would you ask the author or a character?' },
+        { lens: 'outside', text: 'What question could you ask someone who knows more about this topic?' },
+        { lens: 'teach', text: 'What could you say to show someone how wondering helps them understand a book?' },
       ],
     },
     {
       id: 'inferences',
       name: 'Make inferences',
       prompts: [
-        'What did you figure out that the book did not say out loud?',
-        'How do you think a character felt? What clues in the words or pictures showed you?',
-        'What do you think might happen next? Why do you think that?',
+        { lens: 'inside', text: 'What did you figure out that the book did not say out loud?' },
+        { lens: 'outside', text: 'What do you think might happen next? Why do you think that?' },
+        { lens: 'teach', text: 'How would you teach a friend to use clues like a detective?' },
+        { lens: 'inside', text: 'How do you think a character felt? What clues in the words or pictures showed you?' },
+        { lens: 'outside', text: 'What might have happened before this part of the story? What clues make you think so?' },
+        { lens: 'teach', text: 'What could you tell someone to help them guess how a character feels?' },
       ],
     },
     {
       id: 'importance',
       name: 'Determine the most important ideas',
       prompts: [
-        'What was the most important part of what you read? Why?',
-        'What is the main thing the author wanted you to remember?',
-        'Which details mattered most to the story, and which were just extra?',
+        { lens: 'inside', text: 'What was the most important part of what you read? Why?' },
+        { lens: 'outside', text: 'What important idea from the book could you use in your own life?' },
+        { lens: 'teach', text: 'How would you teach a friend to find the most important part of a book?' },
+        { lens: 'inside', text: 'Which details mattered most to the story, and which were just extra?' },
+        { lens: 'outside', text: 'What is the main thing the author wanted you to remember?' },
+        { lens: 'teach', text: 'What could you tell someone who says everything in a book matters just the same?' },
       ],
     },
     {
       id: 'synthesis',
       name: 'Synthesize information',
       prompts: [
-        'What is the big idea of what you read today?',
-        'How did your thinking change from the beginning to the end?',
-        'What is the whole book mostly about in your own words?',
+        { lens: 'inside', text: 'What is the big idea of what you read today?' },
+        { lens: 'outside', text: 'How does this book fit with something else you have read or learned?' },
+        { lens: 'teach', text: 'How would you teach a friend to explain a whole book in one or two sentences?' },
+        { lens: 'inside', text: 'How did your thinking change from the beginning to the end?' },
+        { lens: 'outside', text: 'What is the whole book mostly about in your own words?' },
+        { lens: 'teach', text: 'What could you tell someone to help them put all the parts of a story together?' },
       ],
     },
     {
       id: 'fixup',
       name: 'Use fix-up strategies',
       prompts: [
-        'What did you do when something was tricky or confusing?',
-        'Which word or part was hard? What did you try to fix it?',
-        'What can you do next time you get stuck while reading?',
+        { lens: 'inside', text: 'What did you do when something was tricky or confusing?' },
+        { lens: 'outside', text: 'What fix-up trick works for you in other books or at school?' },
+        { lens: 'teach', text: 'How would you teach a friend what to do when they get stuck in a book?' },
+        { lens: 'inside', text: 'Which word or part was hard? What did you try to fix it?' },
+        { lens: 'outside', text: 'What could you do differently next time a book gets confusing?' },
+        { lens: 'teach', text: 'What could you tell someone to help them fix a mix-up while they read?' },
       ],
     },
   ];
@@ -250,6 +278,7 @@
     minutesStatus: $('minutes-status'),
     talkPanel: $('talk-panel'),
     talkKeyLabel: $('talk-key-label'),
+    talkLens: $('talk-lens'),
     talkPrompt: $('talk-prompt'),
     talkAnswer: $('talk-answer'),
     talkMic: $('talk-mic'),
@@ -423,6 +452,22 @@
     return out.slice(0, 4);
   }
 
+  function talkLensForRound(round) {
+    const n = Number(round) || 0;
+    return TALK_LENS_ORDER[((n % TALK_LENS_ORDER.length) + TALK_LENS_ORDER.length) % TALK_LENS_ORDER.length];
+  }
+
+  function normaliseTalkLens(value, fallback) {
+    const id = cleanText(value, 20).toLowerCase();
+    if (TALK_LENSES[id]) return id;
+    return TALK_LENSES[fallback] ? fallback : 'inside';
+  }
+
+  function talkLensLabel(value) {
+    const lens = TALK_LENSES[normaliseTalkLens(value)];
+    return lens ? lens.label : TALK_LENSES.inside.label;
+  }
+
   function sanitizeTalk(raw) {
     if (!Array.isArray(raw)) return [];
     const out = [];
@@ -432,10 +477,12 @@
       const answer = cleanText(item.answer, 600);
       if (!key || !answer) return;
       const known = COMPREHENSION_KEYS.find((entry) => entry.id === key);
+      const fallbackPrompt = known && known.prompts[0] ? known.prompts[0].text : '';
       out.push({
         key,
         name: cleanText(item.name, 80) || (known ? known.name : ''),
-        prompt: cleanText(item.prompt, 240) || (known ? known.prompts[0] : ''),
+        lens: normaliseTalkLens(item.lens),
+        prompt: cleanText(item.prompt, 240) || fallbackPrompt,
         answer,
       });
     });
@@ -2200,14 +2247,18 @@
     }
   }
 
-  function currentTalkPrompt(key, round) {
+  function currentTalkEntry(key, round) {
+    const lens = talkLensForRound(round);
     if (Array.isArray(talkQuestions)) {
       const generated = talkQuestions.find((item) => item.key === key.id);
-      if (generated && generated.prompt) return generated.prompt;
+      if (generated && generated.prompt) {
+        return { prompt: generated.prompt, lens: normaliseTalkLens(generated.lens, lens) };
+      }
     }
-    const bank = key.prompts && key.prompts.length ? key.prompts : [''];
+    const bank = key.prompts && key.prompts.length ? key.prompts : [{ lens, text: '' }];
     const index = ((Number(round) || 0) % bank.length + bank.length) % bank.length;
-    return bank[index];
+    const entry = bank[index];
+    return { prompt: entry.text || '', lens: normaliseTalkLens(entry.lens, lens) };
   }
 
   function collectTalkPrompts(session) {
@@ -2237,11 +2288,13 @@
       if (prompt && !exclude.includes(prompt) && exclude.length < 24) exclude.push(prompt);
     });
     try {
+      const requestedLens = talkLensForRound(talkBatch);
       const data = await apiPost('/api/keys-questions', {
         level: session.kind === 'story' ? (session.level || 'growing') : 'growing',
         bookTitle: session.book || '',
         author: session.author || '',
         kind: session.kind || 'book',
+        lens: requestedLens,
         exclude,
       });
       if (token !== talkFetchToken) return;
@@ -2249,6 +2302,7 @@
       const questions = data.data.questions
         .map((item) => ({
           key: cleanText(item && item.key, 30),
+          lens: normaliseTalkLens(item && item.lens, requestedLens),
           prompt: cleanText(item && item.prompt, 180),
         }))
         .filter((item) => COMPREHENSION_KEYS.some((key) => key.id === item.key) && item.prompt);
@@ -2256,8 +2310,9 @@
       talkQuestions = questions;
       if (lastDoneSession && lastDoneSession.id === session.id) {
         const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
+        const current = currentTalkEntry(key, talkBankRound);
         const saved = Array.isArray(session.talk)
-          ? session.talk.find((item) => item.key === key.id)
+          ? session.talk.find((item) => item.key === key.id && item.prompt === current.prompt)
           : null;
         if (!saved && el.talkAnswer && !el.talkAnswer.value.trim()) {
           renderTalkPrompt(session, { keepAnswer: true });
@@ -2273,8 +2328,10 @@
     if (!el.talkPanel || !session) return;
     const opts = options || {};
     const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
-    const prompt = currentTalkPrompt(key, talkBankRound);
+    const current = currentTalkEntry(key, talkBankRound);
+    const prompt = current.prompt;
     if (el.talkKeyLabel) el.talkKeyLabel.textContent = 'Key ' + ((talkKeyIndex % COMPREHENSION_KEYS.length) + 1) + ' of ' + COMPREHENSION_KEYS.length + ': ' + key.name;
+    if (el.talkLens) el.talkLens.textContent = talkLensLabel(current.lens);
     if (el.talkPrompt) el.talkPrompt.textContent = prompt;
     const saved = Array.isArray(session.talk)
       ? session.talk.find((item) => item.key === key.id && item.prompt === prompt)
@@ -2289,14 +2346,15 @@
     if (!lastDoneSession) return false;
     stopTalkVoice();
     const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
-    const prompt = currentTalkPrompt(key, talkBankRound);
+    const current = currentTalkEntry(key, talkBankRound);
+    const prompt = current.prompt;
     const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
     if (!answer) {
       if (!silent) setTalkStatus('Type or say an idea first.');
       return false;
     }
     const talk = Array.isArray(lastDoneSession.talk) ? lastDoneSession.talk.slice() : [];
-    const entry = { key: key.id, name: key.name, prompt, answer };
+    const entry = { key: key.id, name: key.name, lens: current.lens, prompt, answer };
     const index = talk.findIndex((item) => item.key === key.id && item.prompt === prompt);
     if (index >= 0) talk[index] = entry;
     else talk.push(entry);
@@ -3244,6 +3302,7 @@
           session.talk.forEach((entry) => {
             const talkItem = makeNode('li');
             talkItem.appendChild(makeNode('strong', '', entry.name || entry.key));
+            if (entry.lens) talkItem.appendChild(makeNode('p', 'log-entry__talk-lens', talkLensLabel(entry.lens)));
             talkItem.appendChild(makeNode('p', 'log-entry__talk-prompt', entry.prompt));
             talkItem.appendChild(makeNode('p', 'log-entry__talk-answer', entry.answer));
             talkList.appendChild(talkItem);

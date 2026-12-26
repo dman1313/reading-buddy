@@ -14,7 +14,7 @@ Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` gen
 - **Tell Buddy instead** is the original retell flow: dictate or type the retelling, hear “Well done!”, get a story score and points.
 - **Questions and reread** asks three questions by tap or voice. Getting one or fewer right prompts the child to read the story again instead of celebrating; the attempt is still logged.
 - **Minutes, pages and certificate** asks how long the child read and which pages (for an own book or retell), prefilled from the session. Saving updates the individual’s account total; 60 total minutes unlocks a printable “Congratulations, you’ve read 60 minutes” certificate.
-- **Talk about your reading** offers open-ended prompts based on the seven keys of comprehension from Susan Zimmermann and Chryse Hutchins (*7 Keys to Comprehension*). Each key has a ready-made bank that works offline, and Buddy asks the backend for fresh questions tailored to the child’s book or story, reading level and past answers, avoiding repeats. Answers can be typed or spoken and are saved with the session.
+- **Talk about your reading** offers open-ended prompts based on the seven keys of comprehension from Susan Zimmermann and Chryse Hutchins (*7 Keys to Comprehension*). Each key has a ready-made bank of generic prompts across three lenses: **Inside the book**, **Outside the book** and **Teach someone** (including explaining and inferencing). The bank works offline, and each new pass through the seven keys moves to the next lens and asks the backend for fresh questions for that key, lens, reading level and past answers, avoiding repeats. Answers can be typed or spoken and are saved with the session.
 - **Reading log** loads the signed-in account’s D1 history (minutes, pages, books, scores and Talk answers) and exports it as JSON.
 
 ### Scoring
@@ -67,8 +67,8 @@ All endpoints return JSON.
 - `POST /api/questions` with `{ title, author?, pageFrom, pageTo }`
   - success: `{ ok: true, found: true, data: { title, author, pageFrom, pageTo, sourceNote, sources, questions, source: "web" } }`
   - honest miss: `{ ok: true, found: false, reason: "not-verified" | "no-research" | "no-key", message }`
-- `POST /api/keys-questions` with `{ level, bookTitle?, author?, kind?, exclude? }`
-  - success: `{ ok: true, found: true, data: { questions: [{ key, prompt }], source: "ai" } }` with one fresh prompt for each of the seven keys
+- `POST /api/keys-questions` with `{ level, bookTitle?, author?, kind?, lens?, exclude? }` (`lens` is `inside`, `outside` or `teach`)
+  - success: `{ ok: true, found: true, data: { questions: [{ key, lens, prompt }], source: "ai" } }` with one fresh prompt for each of the seven keys
   - fallback: `{ ok: true, found: false, reason: "no-key" | "unavailable", message }`
 - `POST /api/auth/signup` with `{ name, username, pin }` → `{ ok: true, user, totals }` (sets an HttpOnly session cookie)
 - `POST /api/auth/login` with `{ username, pin }` → `{ ok: true, user, totals }`
@@ -83,7 +83,7 @@ The backend never accepts a page range wider than 200 pages and never guesses pa
 ## Tests
 
 ```sh
-npm test               # content validation (622 checks) + 15 offline API contract tests
+npm test               # content validation (622 checks) + 16 offline API contract tests
 ```
 
 Browser suites (Puppeteer + local Chrome) live outside the repo because they need machine-specific Chrome and Puppeteer paths. They cover the full story, seeded own-book, lookup miss/retry/success, AI story, retell, log/export, migration, offline and history flows, plus overflow screenshots at iPad landscape and portrait.

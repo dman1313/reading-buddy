@@ -1,5 +1,5 @@
 /* Reading Buddy offline shell. Bump CACHE_VERSION whenever a shipped file changes. */
-const CACHE_VERSION = 'v8';
+const CACHE_VERSION = 'v9';
 const CACHE_NAME = 'reading-buddy-' + CACHE_VERSION;
 
 // Cloudflare Workers Static Assets redirects /index.html to /, so cache and

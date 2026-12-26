@@ -280,6 +280,7 @@ async function main() {
       bookTitle: 'The Twits',
       author: 'Roald Dahl',
       kind: 'book',
+      lens: 'teach',
       exclude: ['What picture did you make in your mind while you read?'],
     }), env);
     const out = await read(response);
@@ -291,10 +292,48 @@ async function main() {
     assert.deepEqual(questions.map((item) => item.key), [
       'images', 'background', 'questions', 'inferences', 'importance', 'synthesis', 'fixup',
     ]);
+    assert.ok(questions.every((item) => item.lens === 'teach'));
     assert.match(seenPrompt, /The Twits/);
     assert.match(seenPrompt, /Roald Dahl/);
     assert.match(seenPrompt, /Easy/);
+    assert.match(seenPrompt, /Teach someone/);
     assert.match(seenPrompt, /QUESTIONS ALREADY ASKED/);
+  });
+
+  await test('POST /api/keys-questions rotates lenses and defaults to inside the book', async () => {
+    let seenPrompt = '';
+    const env = {
+      LLM_FN: async ({ messages }) => {
+        seenPrompt = messages[1].content;
+        return JSON.stringify({
+          questions: [
+            { key: 'images', prompt: 'What picture did you make while reading?' },
+            { key: 'background', prompt: 'What did the story remind you of?' },
+            { key: 'questions', prompt: 'What did you wonder about?' },
+            { key: 'inferences', prompt: 'What clue helped you figure it out?' },
+            { key: 'importance', prompt: 'What mattered most in what you read?' },
+            { key: 'synthesis', prompt: 'What is the big idea of your book?' },
+            { key: 'fixup', prompt: 'What did you try when reading felt tricky?' },
+          ],
+        });
+      },
+    };
+    const response = await handleRequest(jsonRequest('POST', '/api/keys-questions', {
+      level: 'growing', bookTitle: 'A Book', lens: 'outside',
+    }), env);
+    const out = await read(response);
+    assert.equal(out.status, 200);
+    assert.equal(out.json.found, true);
+    assert.ok(out.json.data.questions.every((item) => item.lens === 'outside'));
+    assert.match(seenPrompt, /Outside the book/);
+
+    const fallback = await handleRequest(jsonRequest('POST', '/api/keys-questions', {
+      level: 'growing', lens: 'guess-plot',
+    }), env);
+    const fallbackOut = await read(fallback);
+    assert.equal(fallbackOut.json.found, true);
+    assert.ok(fallbackOut.json.data.questions.every((item) => item.lens === 'inside'));
+    assert.match(seenPrompt, /Inside the book/);
   });
 
   await test('POST /api/keys-questions retries bad output and falls back calmly', async () => {
