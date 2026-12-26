@@ -13,14 +13,72 @@
   const REREAD_MAX_CORRECT = 1;
 
   // The 7 Keys to Comprehension from Susan Zimmermann and Chryse Hutchins (2003).
+  // Each key has a bank of ready-made prompts so Talk works offline, while the
+  // backend can supply fresh prompts tailored to the child's book and history.
   const COMPREHENSION_KEYS = [
-    { id: 'images', name: 'Create mental images', prompt: 'What picture did you make in your mind while you read?' },
-    { id: 'background', name: 'Use background knowledge', prompt: 'What did this remind you of in your own life or in another book?' },
-    { id: 'questions', name: 'Ask questions', prompt: 'What did you wonder about while you were reading?' },
-    { id: 'inferences', name: 'Make inferences', prompt: 'What did you figure out that the book did not say out loud?' },
-    { id: 'importance', name: 'Determine the most important ideas', prompt: 'What was the most important part of what you read?' },
-    { id: 'synthesis', name: 'Synthesize information', prompt: 'What is the big idea of what you read today?' },
-    { id: 'fixup', name: 'Use fix-up strategies', prompt: 'What did you do when something was tricky or confusing?' },
+    {
+      id: 'images',
+      name: 'Create mental images',
+      prompts: [
+        'What picture did you make in your mind while you read?',
+        'Which part of the book made the clearest picture in your head? What could you see, hear or feel?',
+        'If you drew one scene from today’s reading, what would be in the picture?',
+      ],
+    },
+    {
+      id: 'background',
+      name: 'Use background knowledge',
+      prompts: [
+        'What did this remind you of in your own life or in another book?',
+        'What did you already know about this topic before you started reading?',
+        'How did what you already know help you understand the story?',
+      ],
+    },
+    {
+      id: 'questions',
+      name: 'Ask questions',
+      prompts: [
+        'What did you wonder about while you were reading?',
+        'What question would you ask the author or a character?',
+        'What else would you like to find out after reading this?',
+      ],
+    },
+    {
+      id: 'inferences',
+      name: 'Make inferences',
+      prompts: [
+        'What did you figure out that the book did not say out loud?',
+        'How do you think a character felt? What clues in the words or pictures showed you?',
+        'What do you think might happen next? Why do you think that?',
+      ],
+    },
+    {
+      id: 'importance',
+      name: 'Determine the most important ideas',
+      prompts: [
+        'What was the most important part of what you read? Why?',
+        'What is the main thing the author wanted you to remember?',
+        'Which details mattered most to the story, and which were just extra?',
+      ],
+    },
+    {
+      id: 'synthesis',
+      name: 'Synthesize information',
+      prompts: [
+        'What is the big idea of what you read today?',
+        'How did your thinking change from the beginning to the end?',
+        'What is the whole book mostly about in your own words?',
+      ],
+    },
+    {
+      id: 'fixup',
+      name: 'Use fix-up strategies',
+      prompts: [
+        'What did you do when something was tricky or confusing?',
+        'Which word or part was hard? What did you try to fix it?',
+        'What can you do next time you get stuck while reading?',
+      ],
+    },
   ];
 
   let currentUser = null;
@@ -31,6 +89,11 @@
   let pendingCertificate = null;
   let lastDoneSession = null;
   let talkKeyIndex = 0;
+  let talkBankRound = 0;
+  let talkBatch = 0;
+  let talkQuestions = null;
+  let talkRequestKey = '';
+  let talkFetchToken = 0;
   let renderedTalkSessionId = null;
   let talkRecognition = null;
   let talkListening = false;
@@ -372,7 +435,7 @@
       out.push({
         key,
         name: cleanText(item.name, 80) || (known ? known.name : ''),
-        prompt: cleanText(item.prompt, 240) || (known ? known.prompt : ''),
+        prompt: cleanText(item.prompt, 240) || (known ? known.prompts[0] : ''),
         answer,
       });
     });
@@ -2137,13 +2200,86 @@
     }
   }
 
-  function renderTalkPrompt(session) {
+  function currentTalkPrompt(key, round) {
+    if (Array.isArray(talkQuestions)) {
+      const generated = talkQuestions.find((item) => item.key === key.id);
+      if (generated && generated.prompt) return generated.prompt;
+    }
+    const bank = key.prompts && key.prompts.length ? key.prompts : [''];
+    const index = ((Number(round) || 0) % bank.length + bank.length) % bank.length;
+    return bank[index];
+  }
+
+  function collectTalkPrompts(session) {
+    const prompts = [];
+    const add = (value) => {
+      const prompt = cleanText(value, 180);
+      if (prompt && !prompts.includes(prompt)) prompts.push(prompt);
+    };
+    if (session && Array.isArray(session.talk)) session.talk.forEach((item) => add(item && item.prompt));
+    if (Array.isArray(talkQuestions)) talkQuestions.forEach((item) => add(item && item.prompt));
+    sessions.slice(-10).reverse().forEach((entry) => {
+      if (!entry || !Array.isArray(entry.talk)) return;
+      entry.talk.forEach((item) => add(item && item.prompt));
+    });
+    return prompts.slice(0, 24);
+  }
+
+  async function requestTalkQuestions(session, extraExclude) {
+    if (!session || !currentUser) return;
+    const requestKey = session.id + ':' + talkBatch;
+    if (talkRequestKey === requestKey) return;
+    talkRequestKey = requestKey;
+    const token = ++talkFetchToken;
+    const exclude = collectTalkPrompts(session);
+    (Array.isArray(extraExclude) ? extraExclude : []).forEach((value) => {
+      const prompt = cleanText(value, 180);
+      if (prompt && !exclude.includes(prompt) && exclude.length < 24) exclude.push(prompt);
+    });
+    try {
+      const data = await apiPost('/api/keys-questions', {
+        level: session.kind === 'story' ? (session.level || 'growing') : 'growing',
+        bookTitle: session.book || '',
+        author: session.author || '',
+        kind: session.kind || 'book',
+        exclude,
+      });
+      if (token !== talkFetchToken) return;
+      if (!data || !data.found || !data.data || !Array.isArray(data.data.questions)) return;
+      const questions = data.data.questions
+        .map((item) => ({
+          key: cleanText(item && item.key, 30),
+          prompt: cleanText(item && item.prompt, 180),
+        }))
+        .filter((item) => COMPREHENSION_KEYS.some((key) => key.id === item.key) && item.prompt);
+      if (questions.length !== COMPREHENSION_KEYS.length) return;
+      talkQuestions = questions;
+      if (lastDoneSession && lastDoneSession.id === session.id) {
+        const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
+        const saved = Array.isArray(session.talk)
+          ? session.talk.find((item) => item.key === key.id)
+          : null;
+        if (!saved && el.talkAnswer && !el.talkAnswer.value.trim()) {
+          renderTalkPrompt(session, { keepAnswer: true });
+          setTalkStatus('Buddy made fresh questions just for you.');
+        }
+      }
+    } catch (_error) {
+      /* Ready-made prompts stay available without the backend. */
+    }
+  }
+
+  function renderTalkPrompt(session, options) {
     if (!el.talkPanel || !session) return;
+    const opts = options || {};
     const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
+    const prompt = currentTalkPrompt(key, talkBankRound);
     if (el.talkKeyLabel) el.talkKeyLabel.textContent = 'Key ' + ((talkKeyIndex % COMPREHENSION_KEYS.length) + 1) + ' of ' + COMPREHENSION_KEYS.length + ': ' + key.name;
-    if (el.talkPrompt) el.talkPrompt.textContent = key.prompt;
-    const saved = Array.isArray(session.talk) ? session.talk.find((item) => item.key === key.id) : null;
-    if (el.talkAnswer) el.talkAnswer.value = saved ? saved.answer : '';
+    if (el.talkPrompt) el.talkPrompt.textContent = prompt;
+    const saved = Array.isArray(session.talk)
+      ? session.talk.find((item) => item.key === key.id && item.prompt === prompt)
+      : null;
+    if (el.talkAnswer && !opts.keepAnswer) el.talkAnswer.value = saved ? saved.answer : '';
     setTalkStatus(saved ? 'Saved to your reading log.' : 'No wrong answers. Say or type what you think.');
     stopTalkVoice();
     updateTalkMicUi();
@@ -2153,16 +2289,18 @@
     if (!lastDoneSession) return false;
     stopTalkVoice();
     const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
+    const prompt = currentTalkPrompt(key, talkBankRound);
     const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
     if (!answer) {
       if (!silent) setTalkStatus('Type or say an idea first.');
       return false;
     }
     const talk = Array.isArray(lastDoneSession.talk) ? lastDoneSession.talk.slice() : [];
-    const entry = { key: key.id, name: key.name, prompt: key.prompt, answer };
-    const index = talk.findIndex((item) => item.key === key.id);
+    const entry = { key: key.id, name: key.name, prompt, answer };
+    const index = talk.findIndex((item) => item.key === key.id && item.prompt === prompt);
     if (index >= 0) talk[index] = entry;
     else talk.push(entry);
+    if (talk.length > 14) talk.splice(0, talk.length - 14);
     lastDoneSession.talk = talk;
     syncDonePagesFromInputs();
     persistState();
@@ -2861,8 +2999,14 @@
       if (renderedTalkSessionId !== session.id) {
         renderedTalkSessionId = session.id;
         talkKeyIndex = 0;
+        talkBankRound = 0;
+        talkBatch = 0;
+        talkQuestions = null;
+        talkRequestKey = '';
+        talkFetchToken += 1;
       }
       renderTalkPrompt(session);
+      requestTalkQuestions(session);
     }
 
     // Certificate
@@ -3475,8 +3619,22 @@
       el.talkNext.addEventListener('click', async () => {
         stopTalkVoice();
         if (el.talkAnswer && el.talkAnswer.value.trim()) await saveTalkAnswer(true);
+        const wrapped = talkKeyIndex >= COMPREHENSION_KEYS.length - 1;
+        const previousGenerated = Array.isArray(talkQuestions)
+          ? talkQuestions.map((item) => item && item.prompt).filter(Boolean)
+          : [];
         talkKeyIndex = (talkKeyIndex + 1) % COMPREHENSION_KEYS.length;
-        if (lastDoneSession) renderTalkPrompt(lastDoneSession);
+        if (wrapped) {
+          talkBankRound += 1;
+          talkBatch += 1;
+          talkQuestions = null;
+          talkRequestKey = '';
+          talkFetchToken += 1;
+        }
+        if (lastDoneSession) {
+          renderTalkPrompt(lastDoneSession);
+          if (wrapped) requestTalkQuestions(lastDoneSession, previousGenerated);
+        }
       });
     }
     if (el.talkMic) el.talkMic.addEventListener('click', toggleTalkVoice);

@@ -257,6 +257,65 @@ async function main() {
     assert.equal(out.json.error.code, 'bad-pages');
   });
 
+  await test('POST /api/keys-questions returns seven fresh prompts for the child', async () => {
+    let seenPrompt = '';
+    const env = {
+      LLM_FN: async ({ messages }) => {
+        seenPrompt = messages[1].content;
+        return JSON.stringify({
+          questions: [
+            { key: 'fixup', prompt: 'What helped you fix a tricky part?' },
+            { key: 'images', prompt: 'What picture stayed in your mind?' },
+            { key: 'background', prompt: 'What did this story remind you of?' },
+            { key: 'questions', prompt: 'What did you wonder about while reading?' },
+            { key: 'inferences', prompt: 'What clue helped you figure something out?' },
+            { key: 'importance', prompt: 'What was the most important part?' },
+            { key: 'synthesis', prompt: 'What big idea did you take away?' },
+          ],
+        });
+      },
+    };
+    const response = await handleRequest(jsonRequest('POST', '/api/keys-questions', {
+      level: 'easy',
+      bookTitle: 'The Twits',
+      author: 'Roald Dahl',
+      kind: 'book',
+      exclude: ['What picture did you make in your mind while you read?'],
+    }), env);
+    const out = await read(response);
+    assert.equal(out.status, 200);
+    assert.equal(out.json.ok, true);
+    assert.equal(out.json.found, true);
+    const questions = out.json.data.questions;
+    assert.equal(questions.length, 7);
+    assert.deepEqual(questions.map((item) => item.key), [
+      'images', 'background', 'questions', 'inferences', 'importance', 'synthesis', 'fixup',
+    ]);
+    assert.match(seenPrompt, /The Twits/);
+    assert.match(seenPrompt, /Roald Dahl/);
+    assert.match(seenPrompt, /Easy/);
+    assert.match(seenPrompt, /QUESTIONS ALREADY ASKED/);
+  });
+
+  await test('POST /api/keys-questions retries bad output and falls back calmly', async () => {
+    let calls = 0;
+    const env = {
+      LLM_FN: async () => {
+        calls += 1;
+        return JSON.stringify({ questions: [{ key: 'images', prompt: 'Only one?' }] });
+      },
+    };
+    const response = await handleRequest(jsonRequest('POST', '/api/keys-questions', {
+      level: 'growing', bookTitle: 'A Book',
+    }), env);
+    const out = await read(response);
+    assert.equal(calls, 2);
+    assert.equal(out.status, 200);
+    assert.equal(out.json.ok, true);
+    assert.equal(out.json.found, false);
+    assert.equal(out.json.reason, 'unavailable');
+  });
+
   await test('non-JSON and unknown API paths return JSON errors', async () => {
     let response = await handleRequest(new Request('https://reading-buddy.test/api/story', {
       method: 'POST',
