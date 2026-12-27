@@ -9,7 +9,7 @@ Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` gen
 ## What is in the app
 
 - **Reading-cycle graphics** follow before, during and after reading. The home screen shows the three-step reading cycle with original SVG art and the strategies used at each step. Every shelf story has its own cover art, the reading passage repeats that art in a “During reading” banner, and the Talk panel has a seven-key progress track that marks each strategy as Worked on, Now or Next and lets the child jump between keys without losing what they typed.
-- **7 Keys video** is a 1 min 36 s narrated, captioned explainer of all seven strategies, opened from “Watch the 7 Keys video” on the home screen. It plays in a dialog (pauses on close) and ships with burned-in captions, a poster image and an SRT caption file. The MP4 is streamed directly, not precached.
+- **7 Keys video** is a 1 min 36 s narrated, captioned explainer of all seven strategies, opened from “Watch the 7 Keys video” on the home screen. It plays in a dialog (pauses on close) and ships with burned-in captions, a poster image and an SRT caption file. The MP4 is streamed from jsDelivr (pinned to a commit of this public repo) because iPad Safari needs HTTP Range responses and Cloudflare Workers Static Assets returns the whole file; the poster is precached, the MP4 is not.
 - **Read something here** opens a shelf of nine original stories across Easy, Just right and Stretch, three at each level, each with three questions. Stories can also be read aloud with Read to me.
 - **Ask Buddy for a new story** asks the backend for a fresh story and three questions at the chosen level and topic.
 - **I read my own book** takes a title, optional author and a page range. Buddy first checks bundled page notes for the exact range. If the range is not covered it asks the backend to check the web. If the pages cannot be verified Buddy says so honestly and offers comprehension questions first, then the child writes or tells what happened.
@@ -96,7 +96,7 @@ To rebuild the 7 Keys video locally (needs Google Chrome, `ffmpeg`, `ffprobe`, m
 node scripts/video/build-7-keys-video.mjs
 ```
 
-It rewrites `assets/video/7-keys-of-comprehension.mp4`, the poster JPG and the SRT captions. Keep the MP4 under Cloudflare’s 25 MiB static-asset file limit.
+It rewrites `assets/video/7-keys-of-comprehension.mp4`, the poster JPG and the SRT captions. After committing a new MP4, update the pinned commit in the `<source>` URL in `index.html` (or drop the pin to `@main` if a short CDN cache delay is acceptable) and bump `CACHE_VERSION` in `sw.js`.
 
 ## Deploy on Cloudflare (free plan)
 
