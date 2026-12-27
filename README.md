@@ -10,8 +10,8 @@ Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` gen
 
 - **Read something here** opens a shelf of nine original stories across Easy, Just right and Stretch, three at each level, each with three questions. Stories can also be read aloud with Read to me.
 - **Ask Buddy for a new story** asks the backend for a fresh story and three questions at the chosen level and topic.
-- **I read my own book** takes a title, optional author and a page range. Buddy first checks bundled page notes for the exact range. If the range is not covered it asks the backend to check the web. If the pages cannot be verified Buddy says so honestly and offers to let the child tell what happened instead.
-- **Tell Buddy instead** is the original retell flow: dictate or type the retelling, hear “Well done!”, get a story score and points.
+- **I read my own book** takes a title, optional author and a page range. Buddy first checks bundled page notes for the exact range. If the range is not covered it asks the backend to check the web. If the pages cannot be verified Buddy says so honestly and offers comprehension questions first, then the child writes or tells what happened.
+- **Tell Buddy instead** is the original retell flow: dictate or type the retelling, hear “Well done!”, get a story score and points. The retell screen also has tappable sentence starters (This book is about, First, Then, After that, At the end, My favorite part was) that insert into the answer box. Answers given to the 7 Keys questions before retelling are kept with that reading session and appear in the child’s reading log.
 - **Questions and reread** asks three questions by tap or voice. Getting one or fewer right prompts the child to read the story again instead of celebrating; the attempt is still logged.
 - **Minutes, pages and certificate** asks how long the child read and which pages (for an own book or retell), prefilled from the session. Saving updates the individual’s account total; 60 total minutes unlocks a printable “Congratulations, you’ve read 60 minutes” certificate.
 - **Talk about your reading** offers open-ended prompts based on the seven keys of comprehension from Susan Zimmermann and Chryse Hutchins (*7 Keys to Comprehension*). Each key has a ready-made bank of generic prompts across three lenses: **Inside the book**, **Outside the book** and **Teach someone** (including explaining and inferencing). The bank works offline, and each new pass through the seven keys moves to the next lens and asks the backend for fresh questions for that key, lens, reading level and past answers, avoiding repeats. Answers can be typed or spoken, and typed answers save automatically under the signed-in child’s profile and appear in that child’s reading log. The log dialog is titled with the child’s name.
@@ -103,7 +103,7 @@ npm run deploy
 
 The repository’s `wrangler.toml` is already configured for the custom domain `reading.humangood.ai` on the same Cloudflare account, with `ALLOWED_ORIGINS` locked to that HTTPS origin. To use another domain, replace the `routes` entry and `ALLOWED_ORIGINS`, then deploy again. The Worker stays available on its `workers.dev` address too.
 
-The production Worker has `GROQ_API_KEY` and `BRAVE_SEARCH_API_KEY` set as secrets. With Brave configured, `/api/questions` still refuses to invent page events: if the search results do not tie events to the exact edition and pages requested, Buddy returns `found:false` with `not-verified` and the app offers the retell path.
+The production Worker has `GROQ_API_KEY` and `BRAVE_SEARCH_API_KEY` set as secrets. With Brave configured, `/api/questions` still refuses to invent page events: if the search results do not tie events to the exact edition and pages requested, Buddy returns `found:false` with `not-verified` and the app offers comprehension questions first, then the retell path with sentence starters.
 
 ### Separate hosting
 

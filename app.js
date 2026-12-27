@@ -5,7 +5,8 @@
 
   const STORAGE_KEY = 'readingBuddy.v1';
   const DRAFT_KEY = 'readingBuddy.draft.v1';
-  const SCREENS = ['home', 'library', 'passage', 'quiz', 'lookup', 'book', 'tell', 'done'];
+  const ASK_TALK_KEY_PREFIX = 'readingBuddy.askTalk.v1.';
+  const SCREENS = ['home', 'library', 'passage', 'quiz', 'lookup', 'ask', 'book', 'tell', 'done'];
   const STORY_CREDIT = 5;
   const QUIZ_QUESTION_COUNT = 3;
   const LEVEL_WORD_RANGES = { easy: [80, 155], growing: [140, 270], stretch: [230, 390] };
@@ -116,6 +117,7 @@
   let accountLogError = '';
   let pendingCertificate = null;
   let lastDoneSession = null;
+  let askTalk = null;
   let talkKeyIndex = 0;
   let talkBankRound = 0;
   let talkBatch = 0;
@@ -147,6 +149,7 @@
       passage: $('screen-passage'),
       quiz: $('screen-quiz'),
       lookup: $('screen-lookup'),
+      ask: $('screen-ask'),
       book: $('screen-book'),
       tell: $('screen-tell'),
       done: $('screen-done'),
@@ -212,10 +215,16 @@
     lookupMessage: $('lookup-message'),
     lookupEdition: $('lookup-edition'),
     lookupRanges: $('lookup-ranges'),
-    lookupRetell: $('lookup-retell'),
+    lookupAsk: $('lookup-ask'),
     lookupRetry: $('lookup-retry'),
     lookupLibrary: $('lookup-library'),
     lookupBack: $('lookup-back'),
+
+    askBook: $('ask-book'),
+    askPages: $('ask-pages'),
+    askTalkSlot: $('ask-talk-slot'),
+    askBack: $('ask-back'),
+    askNext: $('ask-next'),
 
     bookForm: $('book-form'),
     bookName: $('book-name'),
@@ -238,6 +247,7 @@
     micBtn: $('mic-btn'),
     micStatus: $('mic-status'),
     micHelp: $('mic-help'),
+    storyStarters: $('story-starters'),
     storyInput: $('story-text'),
     wordCount: $('word-count'),
     storyHelp: $('story-help'),
@@ -282,6 +292,7 @@
     saveMinutes: $('save-minutes'),
     minutesStatus: $('minutes-status'),
     talkPanel: $('talk-panel'),
+    doneTalkSlot: $('done-talk-slot'),
     talkKeyLabel: $('talk-key-label'),
     talkLens: $('talk-lens'),
     talkPrompt: $('talk-prompt'),
@@ -972,6 +983,30 @@
     draft.story = value;
     saveDraft();
     syncStoryUI();
+  }
+
+  function insertStoryStarter(starter) {
+    if (!el.storyInput) return;
+    const piece = String(starter || '');
+    if (!piece) return;
+    if (micState !== 'idle') abortListeningForManualEdit();
+    stopSpeaking();
+    const current = el.storyInput.value;
+    let next;
+    if (!current.trim()) {
+      next = piece;
+    } else {
+      const trimmed = current.replace(/\s+$/, '');
+      next = trimmed + (trimmed.endsWith('\n') ? '' : ' ') + piece;
+    }
+    next = next.slice(0, 4000);
+    baseText = next;
+    clearStoryError();
+    setStoryText(next);
+    el.storyInput.focus();
+    const end = el.storyInput.value.length;
+    try { el.storyInput.setSelectionRange(end, end); } catch (_error) { /* not all inputs support selection */ }
+    renderMicUI();
   }
 
   function commitSpeechSession() {
@@ -1820,6 +1855,23 @@
     return currentUser.name.split(/\s+/)[0] || 'Reader';
   }
 
+  function resetTalkState() {
+    if (talkSaveTimer) {
+      window.clearTimeout(talkSaveTimer);
+      talkSaveTimer = null;
+    }
+    askTalk = null;
+    renderedTalk = null;
+    renderedTalkSessionId = null;
+    talkQuestions = null;
+    talkRequestKey = '';
+    talkKeyIndex = 0;
+    talkBankRound = 0;
+    talkBatch = 0;
+    talkFetchToken += 1;
+    talkLastSynced = '';
+  }
+
   function renderAccount() {
     const signedIn = !!currentUser;
     document.body.classList.toggle('auth-locked', !signedIn);
@@ -1913,6 +1965,7 @@
     if (!/^\d{4,6}$/.test(pin)) return setAuthError(el.authSignupError, 'Please choose a 4 to 6 digit PIN.');
     try {
       const data = await apiPost('/api/auth/signup', { name, username, pin });
+      resetTalkState();
       currentUser = data.user;
       accountTotals = data.totals;
       accountLog = [];
@@ -1936,6 +1989,7 @@
     if (!username || !pin) return setAuthError(el.authLoginError, 'Enter your username and PIN.');
     try {
       const data = await apiPost('/api/auth/login', { username, pin });
+      resetTalkState();
       currentUser = data.user;
       accountTotals = data.totals;
       accountLog = [];
@@ -1951,6 +2005,7 @@
 
   async function handleLogout() {
     try { await apiPost('/api/auth/logout', {}); } catch (_e) {}
+    resetTalkState();
     currentUser = null;
     accountTotals = null;
     accountLog = [];
@@ -2194,6 +2249,105 @@
     }
   }
 
+  function askBookKey(book, author, from, to) {
+    return [
+      normaliseTitle(book),
+      normaliseTitle(author || ''),
+      String(from == null ? '' : from),
+      String(to == null ? '' : to),
+    ].join('|');
+  }
+
+  function askTalkStorageKey() {
+    return currentUser && currentUser.id ? ASK_TALK_KEY_PREFIX + currentUser.id : '';
+  }
+
+  function loadAskTalk(book, author, from, to) {
+    const title = cleanText(book, 90) || 'Your book';
+    const authorName = cleanText(author, 60);
+    const pageFrom = String(from == null ? '' : from);
+    const pageTo = String(to == null ? '' : to);
+    const key = askBookKey(title, authorName, pageFrom, pageTo);
+    let talk = [];
+    const storageKey = askTalkStorageKey();
+    if (storageKey) {
+      try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.key === key && Array.isArray(parsed.talk)) talk = sanitizeTalk(parsed.talk);
+        }
+      } catch (_error) {
+        /* A fresh question set is fine if stored answers cannot be read. */
+      }
+    }
+    const pages = Math.max(1, Number(pageTo) - Number(pageFrom) + 1 || 1);
+    return {
+      id: 'ask:' + key,
+      key,
+      _ask: true,
+      kind: 'retell',
+      book: title,
+      author: authorName,
+      pageFrom,
+      pageTo,
+      pages,
+      talk,
+    };
+  }
+
+  function persistAskTalk() {
+    if (!askTalk || !askTalk._ask) return;
+    const storageKey = askTalkStorageKey();
+    if (!storageKey) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify({
+        key: askTalk.key,
+        talk: sanitizeTalk(askTalk.talk),
+      }));
+    } catch (_error) {
+      /* The child can still finish the questions on this screen. */
+    }
+  }
+
+  function clearAskTalk() {
+    askTalk = null;
+    const storageKey = askTalkStorageKey();
+    if (!storageKey) return;
+    try { window.localStorage.removeItem(storageKey); } catch (_error) { /* ignore */ }
+  }
+
+  function talkTarget() {
+    if (currentScreen === 'ask' && askTalk) return askTalk;
+    if (currentScreen === 'done' && lastDoneSession) return lastDoneSession;
+    return null;
+  }
+
+  function isAskTarget(session) {
+    return !!(session && session._ask);
+  }
+
+  function persistTalkTarget(session) {
+    if (isAskTarget(session)) persistAskTalk();
+    else persistState();
+  }
+
+  function mountTalkPanel(where) {
+    if (!el.talkPanel) return;
+    const slot = where === 'ask' ? el.askTalkSlot : el.doneTalkSlot;
+    if (slot && el.talkPanel.parentElement !== slot) slot.appendChild(el.talkPanel);
+  }
+
+  function resetTalkRound(sessionId) {
+    renderedTalkSessionId = sessionId;
+    talkKeyIndex = 0;
+    talkBankRound = 0;
+    talkBatch = 0;
+    talkQuestions = null;
+    talkRequestKey = '';
+    talkFetchToken += 1;
+  }
+
   function setTalkStatus(message) {
     if (el.talkStatus) el.talkStatus.textContent = message || '';
   }
@@ -2247,8 +2401,11 @@
         queueTalkAutosave();
       }
       stopTalkVoice();
+      const target = talkTarget();
       setTalkStatus(heard
-        ? 'Heard you. Saving your answer to ' + childName() + '’s reading log.'
+        ? (isAskTarget(target)
+          ? 'Heard you. Saving your answer for ' + childName() + '.'
+          : 'Heard you. Saving your answer to ' + childName() + '’s reading log.')
         : 'I did not catch that. Tap the mic and try again.');
     };
     rec.onerror = () => {
@@ -2329,7 +2486,8 @@
         .filter((item) => COMPREHENSION_KEYS.some((key) => key.id === item.key) && item.prompt);
       if (questions.length !== COMPREHENSION_KEYS.length) return;
       talkQuestions = questions;
-      if (lastDoneSession && lastDoneSession.id === session.id) {
+      const active = talkTarget();
+      if (active && active.id === session.id) {
         const key = COMPREHENSION_KEYS[talkKeyIndex % COMPREHENSION_KEYS.length];
         const current = currentTalkEntry(key, talkBankRound);
         const saved = Array.isArray(session.talk)
@@ -2365,29 +2523,37 @@
       ? session.talk.find((item) => item.key === key.id && item.prompt === prompt)
       : null;
     if (el.talkAnswer && !opts.keepAnswer) el.talkAnswer.value = saved ? saved.answer : '';
-    setTalkStatus(saved
-      ? 'Saved under ' + childName() + '’s reading log.'
-      : 'Type your answer or tap Answer by voice. It saves under ' + childName() + '’s log.');
+    if (isAskTarget(session)) {
+      setTalkStatus(saved
+        ? 'Saved for ' + childName() + '. It will be in ' + childName() + '’s reading log when you finish.'
+        : 'Type your answer or tap Answer by voice. It is saved for ' + childName() + '.');
+    } else {
+      setTalkStatus(saved
+        ? 'Saved under ' + childName() + '’s reading log.'
+        : 'Type your answer or tap Answer by voice. It saves under ' + childName() + '’s log.');
+    }
     stopTalkVoice();
     updateTalkMicUi();
   }
 
-  function currentTalkSignature(keyId, prompt, answer) {
-    return [lastDoneSession ? lastDoneSession.id : '', keyId || '', prompt || '', answer || ''].join('|');
+  function currentTalkSignature(keyId, prompt, answer, session) {
+    const active = session || talkTarget() || lastDoneSession;
+    return [active ? active.id : '', keyId || '', prompt || '', answer || ''].join('|');
   }
 
   function captureTalkAnswer() {
-    if (!lastDoneSession || !renderedTalk || renderedTalk.sessionId !== lastDoneSession.id) {
+    const session = talkTarget();
+    if (!session || !renderedTalk || renderedTalk.sessionId !== session.id) {
       return { changed: false, empty: true };
     }
     const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
-    const talk = Array.isArray(lastDoneSession.talk) ? lastDoneSession.talk.slice() : [];
+    const talk = Array.isArray(session.talk) ? session.talk.slice() : [];
     const index = talk.findIndex((item) => item.key === renderedTalk.keyId && item.prompt === renderedTalk.prompt);
     if (!answer) {
       if (index < 0) return { changed: false, empty: true };
       talk.splice(index, 1);
-      lastDoneSession.talk = talk;
-      persistState();
+      session.talk = talk;
+      persistTalkTarget(session);
       return { changed: true, empty: true };
     }
     const entry = {
@@ -2403,19 +2569,31 @@
     if (index >= 0) talk[index] = entry;
     else talk.push(entry);
     if (talk.length > 14) talk.splice(0, talk.length - 14);
-    lastDoneSession.talk = talk;
-    persistState();
+    session.talk = talk;
+    persistTalkTarget(session);
     return { changed: true, empty: false };
   }
 
-  async function performTalkSync(silent) {
-    const session = lastDoneSession;
+  async function performTalkSync(silent, targetSession) {
+    const session = targetSession || talkTarget();
     if (!session) return false;
     if (!currentUser) {
       if (!silent) setTalkStatus('Log in to keep your answers under your name.');
       return false;
     }
     const displayed = renderedTalk && renderedTalk.sessionId === session.id ? renderedTalk : null;
+    if (isAskTarget(session)) {
+      persistAskTalk();
+      const entry = displayed && Array.isArray(session.talk)
+        ? session.talk.find((item) => item.key === displayed.keyId && item.prompt === displayed.prompt)
+        : null;
+      if (displayed && talkTarget() === session && renderedTalk === displayed) {
+        setTalkStatus(entry
+          ? 'Saved for ' + childName() + '. It will be in ' + childName() + '’s reading log when you finish.'
+          : '');
+      }
+      return true;
+    }
     syncDonePagesFromInputs();
     persistState();
     const minutes = Math.max(0, Math.min(600, Math.round(
@@ -2458,7 +2636,7 @@
         : null;
       const latestAnswer = latestEntry ? latestEntry.answer : '';
       if (latestAnswer === sentAnswer) {
-        talkLastSynced = currentTalkSignature(displayed.keyId, displayed.prompt, sentAnswer);
+        talkLastSynced = currentTalkSignature(displayed.keyId, displayed.prompt, sentAnswer, session);
       }
       if (lastDoneSession === session && renderedTalk === displayed && !talkSaveTimer && latestAnswer === sentAnswer) {
         if (!silent && el.minutesStatus) {
@@ -2472,22 +2650,24 @@
     return true;
   }
 
-  function syncTalkAnswer(silent) {
-    const run = () => performTalkSync(silent);
+  function syncTalkAnswer(silent, session) {
+    const target = session || talkTarget();
+    const run = () => performTalkSync(silent, target);
     talkSyncQueue = talkSyncQueue.then(run, run);
     return talkSyncQueue;
   }
 
   async function saveTalkAnswer(silent, options) {
-    if (!lastDoneSession || !renderedTalk) return false;
+    const session = talkTarget();
+    if (!session || !renderedTalk) return false;
     const opts = options || {};
     stopTalkVoice();
     if (talkSaveTimer) {
       window.clearTimeout(talkSaveTimer);
       talkSaveTimer = null;
     }
-    const hadSaved = Array.isArray(lastDoneSession.talk)
-      && lastDoneSession.talk.some((item) => item.key === renderedTalk.keyId && item.prompt === renderedTalk.prompt);
+    const hadSaved = Array.isArray(session.talk)
+      && session.talk.some((item) => item.key === renderedTalk.keyId && item.prompt === renderedTalk.prompt);
     captureTalkAnswer();
     const answer = cleanText(el.talkAnswer && el.talkAnswer.value, 600);
     if (!answer && !hadSaved) {
@@ -2498,8 +2678,8 @@
       return false;
     }
     if (!opts.force) {
-      const signature = currentTalkSignature(renderedTalk.keyId, renderedTalk.prompt, answer);
-      if (signature === talkLastSynced && lastDoneSession._saved) {
+      const signature = currentTalkSignature(renderedTalk.keyId, renderedTalk.prompt, answer, session);
+      if (signature === talkLastSynced && (isAskTarget(session) || lastDoneSession._saved)) {
         return true;
       }
     }
@@ -2508,12 +2688,17 @@
       setTalkStatus('Log in to keep your answers under your name.');
       return false;
     }
-    if (!silent) setTalkStatus('Saving under ' + childName() + '’s reading log...');
-    return syncTalkAnswer(silent);
+    if (!silent) {
+      setTalkStatus(isAskTarget(session)
+        ? 'Saving your answer for ' + childName() + '...'
+        : 'Saving under ' + childName() + '’s reading log...');
+    }
+    return syncTalkAnswer(silent, session);
   }
 
   function queueTalkAutosave() {
-    if (!lastDoneSession || !renderedTalk) return;
+    const session = talkTarget();
+    if (!session || !renderedTalk) return;
     const captured = captureTalkAnswer();
     if (!captured.changed) return;
     if (talkSaveTimer) window.clearTimeout(talkSaveTimer);
@@ -2521,9 +2706,10 @@
       setTalkStatus('Log in to keep your answers under your name.');
       return;
     }
+    const ask = isAskTarget(session);
     setTalkStatus(captured.empty
-      ? 'Removing your answer from ' + childName() + '’s log...'
-      : 'Saving under ' + childName() + '’s reading log...');
+      ? (ask ? 'Removing your answer for ' + childName() + '...' : 'Removing your answer from ' + childName() + '’s log...')
+      : (ask ? 'Saving your answer for ' + childName() + '...' : 'Saving under ' + childName() + '’s reading log...'));
     talkSaveTimer = window.setTimeout(() => {
       talkSaveTimer = null;
       saveTalkAnswer(true);
@@ -3021,14 +3207,42 @@
     }
   }
 
-  function lookupRetell() {
+  function lookupAsk() {
     if (!lookupContext) return;
     draft.book = lookupContext.title;
     draft.author = lookupContext.author || '';
     draft.pageFrom = String(lookupContext.pageFrom);
     draft.pageTo = String(lookupContext.pageTo);
     saveDraft();
-    showScreen('tell', { historyMode: 'push' });
+    askTalk = loadAskTalk(draft.book, draft.author, draft.pageFrom, draft.pageTo);
+    showScreen('ask', { historyMode: 'push' });
+  }
+
+  function renderAskScreen(shouldFocus) {
+    if (!askTalk) return;
+    mountTalkPanel('ask');
+    if (el.askBook) el.askBook.textContent = askTalk.book;
+    if (el.askPages) el.askPages.textContent = pagesLabel(askTalk.pageFrom, askTalk.pageTo);
+    if (renderedTalkSessionId !== askTalk.id || !renderedTalk) resetTalkRound(askTalk.id);
+    renderTalkPrompt(askTalk);
+    requestTalkQuestions(askTalk);
+    if (shouldFocus) window.setTimeout(() => focusHeading('ask'), 0);
+  }
+
+  async function finishAskStage() {
+    if (!askTalk) return;
+    stopTalkVoice();
+    await saveTalkAnswer(true);
+    if (talkSaveTimer) {
+      window.clearTimeout(talkSaveTimer);
+      talkSaveTimer = null;
+    }
+    draft.book = askTalk.book;
+    draft.author = askTalk.author || '';
+    draft.pageFrom = String(askTalk.pageFrom);
+    draft.pageTo = String(askTalk.pageTo);
+    saveDraft();
+    showScreen('tell', { historyMode: 'push', focus: true });
   }
 
   function retryLookup() {
@@ -3197,16 +3411,9 @@
 
     // Talk about your reading: the 7 Keys to Comprehension
     if (el.talkPanel) {
+      mountTalkPanel('done');
       el.talkPanel.hidden = false;
-      if (renderedTalkSessionId !== session.id) {
-        renderedTalkSessionId = session.id;
-        talkKeyIndex = 0;
-        talkBankRound = 0;
-        talkBatch = 0;
-        talkQuestions = null;
-        talkRequestKey = '';
-        talkFetchToken += 1;
-      }
+      if (renderedTalkSessionId !== session.id) resetTalkRound(session.id);
       renderTalkPrompt(session);
       requestTalkQuestions(session);
     }
@@ -3289,15 +3496,20 @@
       pageTo: draft.pageTo,
       text,
     });
+    const draftKey = askBookKey(draft.book, draft.author || '', draft.pageFrom, draft.pageTo);
+    const matchesDraft = !!(askTalk && askTalk._ask && askTalk.key === draftKey);
+    const pendingTalk = matchesDraft ? sanitizeTalk(askTalk.talk) : [];
     const session = Object.assign(
       {
         id: makeId(),
         createdAt: new Date().toISOString(),
         kind: 'retell',
         minutesSuggested: Math.max(1, Math.round((Number(result.pages) || 1) * 1.5)),
+        talk: pendingTalk,
       },
       result
     );
+    if (matchesDraft) clearAskTalk();
 
     sessions.push(session);
     persistState();
@@ -3307,6 +3519,7 @@
     saveDraft();
     updateStats();
     showScreen('done', { historyMode: 'replace', celebrate: true });
+    if (pendingTalk.length && currentUser) syncTalkAnswer(true, session);
   }
 
   /* ------------------------------------------------------------------ */
@@ -3555,6 +3768,7 @@
     passage: 'Read a story | Reading Buddy',
     quiz: 'What do you remember? | Reading Buddy',
     lookup: 'Looking up your book | Reading Buddy',
+    ask: 'Answer Buddy’s questions | Reading Buddy',
     book: 'What did you read? | Reading Buddy',
     tell: 'Tell Buddy what happened | Reading Buddy',
     done: 'Well done! | Reading Buddy',
@@ -3577,7 +3791,7 @@
       || (screen === 'done' && lastResult && (lastResult.kind === 'story' || lastResult.kind === 'book'));
     const order = quizFlow ? ['passage', 'quiz', 'done'] : ['book', 'tell', 'done'];
     const labels = quizFlow ? ['Read', 'Questions', 'Well done'] : ['Book', 'Tell Buddy', 'Well done'];
-    const activeIndex = order.indexOf(screen);
+    const activeIndex = screen === 'ask' ? 1 : order.indexOf(screen);
     el.stepNames.forEach((node, index) => {
       if (node) node.textContent = labels[index];
     });
@@ -3618,7 +3832,10 @@
       }
     }
     if (screen !== 'done' && el.confetti) el.confetti.replaceChildren();
-    if (screen !== 'done') {
+    if (screen !== 'done' && screen !== 'ask') {
+      flushTalkAutosave();
+      renderedTalk = null;
+    } else if (screen !== currentScreen) {
       flushTalkAutosave();
       renderedTalk = null;
     }
@@ -3626,6 +3843,7 @@
     if (screen === 'passage' && !activePassage) screen = 'library';
     if (screen === 'quiz' && !activeQuiz) screen = 'library';
     if (screen === 'lookup' && !lookupContext) screen = 'home';
+    if (screen === 'ask' && !askTalk) screen = lookupContext ? 'lookup' : 'home';
     if (screen === 'done' && !lastResult) screen = 'home';
 
     SCREENS.forEach((name) => {
@@ -3676,6 +3894,8 @@
           }, 0);
         }
       }
+    } else if (screen === 'ask') {
+      renderAskScreen(opts.focus !== false);
     } else if (screen === 'book') {
       prepareBookScreen(opts.focus !== false);
     } else if (screen === 'tell') {
@@ -3705,6 +3925,10 @@
     }
     if (hash === 'lookup' && lookupContext) {
       showScreen('lookup', { historyMode: 'replace', focus: shouldFocus });
+      return;
+    }
+    if (hash === 'ask' && askTalk) {
+      showScreen('ask', { historyMode: 'replace', focus: shouldFocus });
       return;
     }
     if (hash === 'tell') {
@@ -3846,9 +4070,10 @@
           talkRequestKey = '';
           talkFetchToken += 1;
         }
-        if (lastDoneSession) {
-          renderTalkPrompt(lastDoneSession);
-          if (wrapped) requestTalkQuestions(lastDoneSession, previousGenerated);
+        const session = talkTarget();
+        if (session) {
+          renderTalkPrompt(session);
+          if (wrapped) requestTalkQuestions(session, previousGenerated);
         }
       });
     }
@@ -3903,13 +4128,20 @@
     });
 
     // Lookup fallback
-    el.lookupRetell.addEventListener('click', lookupRetell);
+    el.lookupAsk.addEventListener('click', lookupAsk);
     el.lookupRetry.addEventListener('click', retryLookup);
     el.lookupLibrary.addEventListener('click', openLibrary);
     el.lookupBack.addEventListener('click', () => {
       stopLookupProgress();
       showScreen('book', { historyMode: 'push' });
     });
+
+    // Questions before retelling an own book Buddy could not check
+    el.askBack.addEventListener('click', () => {
+      stopTalkVoice();
+      showScreen('lookup', { historyMode: 'push' });
+    });
+    el.askNext.addEventListener('click', finishAskStage);
 
     // Book form
     el.bookName.addEventListener('input', () => {
@@ -3972,6 +4204,14 @@
       if (micState !== 'idle') stopListening();
       else startListening();
     });
+
+    if (el.storyStarters) {
+      el.storyStarters.addEventListener('click', (event) => {
+        const button = event.target.closest ? event.target.closest('[data-starter]') : null;
+        if (!button) return;
+        insertStoryStarter(button.getAttribute('data-starter') || '');
+      });
+    }
 
     el.storyInput.addEventListener('input', () => {
       if (settingText) return;

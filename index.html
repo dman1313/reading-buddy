@@ -370,9 +370,9 @@
               <p class="lookup-edition" id="lookup-edition" hidden></p>
               <ul class="lookup-ranges" id="lookup-ranges" aria-label="Pages Buddy already has on the shelf" hidden></ul>
               <div class="lookup-actions">
-                <button class="btn btn--primary" id="lookup-retell" type="button">
-                  <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
-                  Tell Buddy what happened
+                <button class="btn btn--primary" id="lookup-ask" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+                  Answer Buddy’s questions
                 </button>
                 <button class="btn btn--stock" id="lookup-retry" type="button">
                   <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
@@ -381,6 +381,34 @@
                 <button class="btn btn--stock" id="lookup-library" type="button">Read a story instead</button>
                 <button class="btn btn--quiet" id="lookup-back" type="button">Back to my book</button>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Questions first when an own book is not found -->
+      <section class="screen screen--wizard" id="screen-ask" aria-labelledby="ask-title" hidden>
+        <div class="wizard">
+          <div class="sheet sheet--ask">
+            <div class="sheet__head sheet__head--tell">
+              <div class="sheet__head-copy">
+                <h1 id="ask-title" tabindex="-1">Answer Buddy’s questions</h1>
+                <p class="lede">Buddy could not check those pages, so here are questions that work for any book. Answer what you can, then tell Buddy what happened.</p>
+              </div>
+              <p class="book-tag">
+                <span class="book-tag__title" id="ask-book">Your book</span>
+                <span class="book-tag__pages" id="ask-pages">Pages 1 to 1</span>
+              </p>
+            </div>
+
+            <div id="ask-talk-slot"></div>
+
+            <div class="sheet__actions">
+              <button class="btn btn--stock" id="ask-back" type="button">Back</button>
+              <button class="btn btn--primary" id="ask-next" type="button">
+                Next: write what happened
+                <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+              </button>
             </div>
           </div>
         </div>
@@ -471,7 +499,7 @@
             <div class="sheet__head sheet__head--tell">
               <div class="sheet__head-copy">
                 <h1 id="tell-title" tabindex="-1">Tell Buddy what happened</h1>
-                <p class="lede">Use your own words. A few sentences is plenty.</p>
+                <p class="lede">Use your own words. Tap a sentence starter, then add your ideas.</p>
               </div>
               <p class="book-tag">
                 <span class="book-tag__title" id="tell-book">Your book</span>
@@ -497,7 +525,18 @@
                   <label for="story-text">Your story</label>
                   <span class="story__count num" id="word-count">0 words</span>
                 </div>
-                <textarea class="input story__input" id="story-text" name="story" rows="7" placeholder="Your story will appear here." autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-describedby="story-help story-error"></textarea>
+                <div class="story-starters" id="story-starters">
+                  <p class="story-starters__label" id="story-starters-label">Sentence starters</p>
+                  <div class="story-starters__row" role="group" aria-labelledby="story-starters-label">
+                    <button class="starter-chip" type="button" data-starter="This book is about ">This book is about</button>
+                    <button class="starter-chip" type="button" data-starter="First, ">First,</button>
+                    <button class="starter-chip" type="button" data-starter="Then, ">Then,</button>
+                    <button class="starter-chip" type="button" data-starter="After that, ">After that,</button>
+                    <button class="starter-chip" type="button" data-starter="At the end, ">At the end,</button>
+                    <button class="starter-chip" type="button" data-starter="My favorite part was ">My favorite part was</button>
+                  </div>
+                </div>
+                <textarea class="input story__input" id="story-text" name="story" rows="7" placeholder="Your story will appear here." autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-describedby="story-starters-label story-help story-error"></textarea>
                 <div class="story__messages">
                   <p class="field__help" id="story-help">You can also type or fix words in this box.</p>
                   <p class="field__error" id="story-error" role="alert" hidden></p>
@@ -570,22 +609,24 @@
                 <p class="minutes-panel__status" id="minutes-status" role="status" aria-live="polite"></p>
               </div>
 
-              <div class="talk-panel" id="talk-panel">
-                <p class="talk-panel__title">Talk about your reading</p>
-                <p class="talk-panel__key" id="talk-key-label">Key 1 of 7: Create mental images</p>
-                <p class="talk-panel__lens" id="talk-lens">Inside the book</p>
-                <p class="talk-panel__prompt" id="talk-prompt">What picture did you make in your mind while you read?</p>
-                <label class="talk-panel__label" for="talk-answer">Type your answer</label>
-                <textarea class="input talk-panel__answer" id="talk-answer" rows="2" maxlength="600" placeholder="Type your answer here, or tap Answer by voice."></textarea>
-                <div class="talk-panel__actions">
-                  <button class="btn btn--stock btn--small" id="talk-mic" type="button" aria-pressed="false">
-                    <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
-                    <span id="talk-mic-label">Answer by voice</span>
-                  </button>
-                  <button class="btn btn--quiet btn--small" id="talk-next" type="button">Another question</button>
-                  <button class="btn btn--stock btn--small" id="talk-save" type="button">Save my idea</button>
+              <div id="done-talk-slot">
+                <div class="talk-panel" id="talk-panel">
+                  <p class="talk-panel__title">Talk about your reading</p>
+                  <p class="talk-panel__key" id="talk-key-label">Key 1 of 7: Create mental images</p>
+                  <p class="talk-panel__lens" id="talk-lens">Inside the book</p>
+                  <p class="talk-panel__prompt" id="talk-prompt">What picture did you make in your mind while you read?</p>
+                  <label class="talk-panel__label" for="talk-answer">Type your answer</label>
+                  <textarea class="input talk-panel__answer" id="talk-answer" rows="2" maxlength="600" placeholder="Type your answer here, or tap Answer by voice."></textarea>
+                  <div class="talk-panel__actions">
+                    <button class="btn btn--stock btn--small" id="talk-mic" type="button" aria-pressed="false">
+                      <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
+                      <span id="talk-mic-label">Answer by voice</span>
+                    </button>
+                    <button class="btn btn--quiet btn--small" id="talk-next" type="button">Another question</button>
+                    <button class="btn btn--stock btn--small" id="talk-save" type="button">Save my idea</button>
+                  </div>
+                  <p class="talk-panel__status" id="talk-status" role="status" aria-live="polite"></p>
                 </div>
-                <p class="talk-panel__status" id="talk-status" role="status" aria-live="polite"></p>
               </div>
 
               <div class="certificate-banner" id="certificate-banner" hidden>
