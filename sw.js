@@ -1,5 +1,5 @@
 /* Reading Buddy offline shell. Bump CACHE_VERSION whenever a shipped file changes. */
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v12';
 const CACHE_NAME = 'reading-buddy-' + CACHE_VERSION;
 
 // Cloudflare Workers Static Assets redirects /index.html to /, so cache and
@@ -26,6 +26,7 @@ const APP_SHELL = [
   './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
   './assets/icons/favicon-32.png',
+  './assets/video/7-keys-of-comprehension-poster.jpg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -61,6 +62,9 @@ self.addEventListener('fetch', (event) => {
 
   // API calls always go to the network and are never cached by the shell.
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+
+  // Let the browser handle video streaming and range requests directly.
+  if (url.pathname.endsWith('.mp4')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

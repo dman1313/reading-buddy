@@ -12,6 +12,43 @@
   const LEVEL_WORD_RANGES = { easy: [80, 155], growing: [140, 270], stretch: [230, 390] };
   const CERTIFICATE_MINUTES = 60;
   const REREAD_MAX_CORRECT = 1;
+  const KEY_ICONS = {
+    images: 'i-key-images',
+    background: 'i-key-background',
+    questions: 'i-key-questions',
+    inferences: 'i-key-inferences',
+    importance: 'i-key-importance',
+    synthesis: 'i-key-synthesis',
+    fixup: 'i-key-fixup',
+  };
+  const KEY_TRACK_LABELS = {
+    images: 'Mental images',
+    background: 'Background knowledge',
+    questions: 'Ask questions',
+    inferences: 'Make inferences',
+    importance: 'Important ideas',
+    synthesis: 'Synthesize',
+    fixup: 'Fix-up strategies',
+  };
+  const STORY_ART_BY_ID = {
+    'milo-and-the-feather': 'art-story-milo',
+    'teamwork-blooms': 'art-story-blooms',
+    'bennys-shoe-dance': 'art-story-shoe',
+    'missing-marble': 'art-story-marble',
+    'pips-river-rescue': 'art-story-puffin',
+    'map-under-the-pine-leaf': 'art-story-map',
+    'nia-and-the-singing-planet': 'art-story-planet',
+    'maple-street-bridge': 'art-story-bridge',
+    'tuesday-chalk-mystery': 'art-story-chalk',
+  };
+  const STORY_ART_BY_TOPIC = {
+    space: 'art-story-planet',
+    mystery: 'art-story-marble',
+    adventure: 'art-story-map',
+    friendship: 'art-story-bridge',
+    silly: 'art-story-shoe',
+    animals: 'art-story-milo',
+  };
 
   // The 7 Keys to Comprehension from Susan Zimmermann and Chryse Hutchins (2003).
   // Each key has a bank of generic prompts across three lenses: inside the book,
@@ -184,6 +221,7 @@
     passageMeta: $('passage-meta'),
     passageRead: $('passage-read'),
     passageReadLabel: $('passage-read-label'),
+    passageArt: $('passage-art'),
     passageText: $('passage-text'),
     passageNote: $('passage-note'),
     passageBack: $('passage-back'),
@@ -295,6 +333,7 @@
     doneTalkSlot: $('done-talk-slot'),
     talkKeyLabel: $('talk-key-label'),
     talkLens: $('talk-lens'),
+    talkKeys: $('talk-keys'),
     talkPrompt: $('talk-prompt'),
     talkAnswer: $('talk-answer'),
     talkMic: $('talk-mic'),
@@ -332,6 +371,13 @@
     signupUsername: $('signup-username'),
     signupPin: $('signup-pin'),
     authSignupError: $('auth-signup-error'),
+
+    watchKeys: $('watch-keys'),
+    videoDialog: $('video-dialog'),
+    keysVideo: $('keys-video'),
+    videoCloseTop: $('video-close-top'),
+    videoCloseFoot: $('video-close-foot'),
+    videoNote: $('video-note'),
 
     certificateDialog: $('certificate-dialog'),
     certificateClose: $('certificate-close'),
@@ -1755,6 +1801,11 @@
       button.dataset.storyId = story.id;
       button.setAttribute('aria-label', 'Read ' + story.title + ', ' + story.levelLabel + ' level');
 
+      const art = makeNode('span', 'story-card__art');
+      art.setAttribute('aria-hidden', 'true');
+      art.appendChild(makeStoryArt(story));
+      button.appendChild(art);
+
       const top = makeNode('span', 'story-card__top');
       const badge = makeNode('span', 'level-badge level-badge--' + story.level, story.levelLabel);
       top.appendChild(badge);
@@ -1789,6 +1840,10 @@
     const story = activePassage.story;
     el.passageTitle.textContent = story.title;
     el.passageMeta.textContent = story.levelLabel + ' story, ' + formatNumber(story.wordCount) + ' words, about ' + story.minutes + (story.minutes === 1 ? ' minute' : ' minutes');
+    if (el.passageArt) {
+      el.passageArt.replaceChildren();
+      el.passageArt.appendChild(makeStoryArt(story));
+    }
     const paragraphs = story.text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
     el.passageText.replaceChildren();
     paragraphs.forEach((paragraph) => el.passageText.appendChild(makeNode('p', '', paragraph)));
@@ -2027,6 +2082,7 @@
     saveDraft();
     if (el.logDialog && el.logDialog.open) el.logDialog.close();
     if (el.certificateDialog && el.certificateDialog.open) el.certificateDialog.close();
+    if (el.videoDialog && el.videoDialog.open) closeVideo();
     renderAccount();
     showAuthTab('login');
     showScreen('home', { historyMode: 'replace', focus: false });
@@ -2085,6 +2141,28 @@
     if (el.certificateDetail) el.certificateDetail.textContent = 'You have read ' + minutes + ' minutes with Reading Buddy.';
     if (el.certificateDate) el.certificateDate.textContent = 'Awarded on ' + new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
     el.certificateDialog.showModal();
+  }
+
+  function syncVideoNote() {
+    if (!el.videoNote) return;
+    el.videoNote.textContent = navigator.onLine === false
+      ? 'You are offline. Connect to the internet to watch the video.'
+      : 'Captions are included in the video. It plays with sound.';
+  }
+
+  function openVideo() {
+    if (!el.videoDialog) return;
+    syncVideoNote();
+    if (typeof el.videoDialog.showModal === 'function') el.videoDialog.showModal();
+    else el.videoDialog.setAttribute('open', '');
+    if (el.videoCloseTop) el.videoCloseTop.focus();
+  }
+
+  function closeVideo() {
+    if (el.keysVideo && !el.keysVideo.paused) el.keysVideo.pause();
+    if (!el.videoDialog) return;
+    if (el.videoDialog.open) el.videoDialog.close();
+    else el.videoDialog.removeAttribute('open');
   }
 
 
@@ -2518,6 +2596,7 @@
     };
     if (el.talkKeyLabel) el.talkKeyLabel.textContent = 'Key ' + ((talkKeyIndex % COMPREHENSION_KEYS.length) + 1) + ' of ' + COMPREHENSION_KEYS.length + ': ' + key.name;
     if (el.talkLens) el.talkLens.textContent = talkLensLabel(current.lens);
+    renderTalkTrack(session);
     if (el.talkPrompt) el.talkPrompt.textContent = prompt;
     const saved = Array.isArray(session.talk)
       ? session.talk.find((item) => item.key === key.id && item.prompt === prompt)
@@ -2554,6 +2633,7 @@
       talk.splice(index, 1);
       session.talk = talk;
       persistTalkTarget(session);
+      renderTalkTrack(session);
       return { changed: true, empty: true };
     }
     const entry = {
@@ -2571,6 +2651,7 @@
     if (talk.length > 14) talk.splice(0, talk.length - 14);
     session.talk = talk;
     persistTalkTarget(session);
+    renderTalkTrack(session);
     return { changed: true, empty: false };
   }
 
@@ -3533,6 +3614,55 @@
     return node;
   }
 
+  function makeSvgUse(symbolId, className) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    if (className) svg.setAttribute('class', className);
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + symbolId);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function storyArtSymbol(story) {
+    if (!story) return 'art-story-default';
+    return STORY_ART_BY_ID[story.id] || STORY_ART_BY_TOPIC[story.topic] || 'art-story-default';
+  }
+
+  function makeStoryArt(story) {
+    const svg = makeSvgUse(storyArtSymbol(story), 'story-art');
+    svg.setAttribute('viewBox', '0 0 160 120');
+    return svg;
+  }
+
+  function renderTalkTrack(session) {
+    if (!el.talkKeys || !session) return;
+    const activeIndex = talkKeyIndex % COMPREHENSION_KEYS.length;
+    const worked = new Set((Array.isArray(session.talk) ? session.talk : []).map((item) => item && item.key));
+    el.talkKeys.replaceChildren();
+    COMPREHENSION_KEYS.forEach((key, index) => {
+      const done = worked.has(key.id);
+      const current = index === activeIndex;
+      const item = makeNode('li', 'key-track__item');
+      const button = makeNode('button', 'key-track__btn');
+      button.type = 'button';
+      button.dataset.talkKey = String(index);
+      button.classList.toggle('is-done', done);
+      button.classList.toggle('is-current', current);
+      if (current) button.setAttribute('aria-current', 'step');
+      button.setAttribute('aria-label', 'Key ' + (index + 1) + ': ' + key.name + (done ? ', worked on' : '') + (current ? ', now' : ''));
+      button.appendChild(makeSvgUse(KEY_ICONS[key.id] || 'i-key-importance', 'key-track__icon'));
+      const copy = makeNode('span', 'key-track__copy');
+      copy.appendChild(makeNode('span', 'key-track__name', KEY_TRACK_LABELS[key.id] || key.name));
+      copy.appendChild(makeNode('span', 'key-track__state', done ? 'Worked on' : (current ? 'Now' : 'Next')));
+      button.appendChild(copy);
+      if (done) button.appendChild(makeSvgUse('i-check', 'key-track__check'));
+      item.appendChild(button);
+      el.talkKeys.appendChild(item);
+    });
+  }
+
   function serverSessionForLog(row) {
     const details = row && row.details && typeof row.details === 'object' ? row.details : {};
     return {
@@ -4037,6 +4167,23 @@
     if (el.profileLogout) el.profileLogout.addEventListener('click', handleLogout);
     if (el.profileOpenCertificate) el.profileOpenCertificate.addEventListener('click', () => { closeProfileDialog(); openCertificate(); });
     if (el.openCertificate) el.openCertificate.addEventListener('click', openCertificate);
+    if (el.watchKeys) el.watchKeys.addEventListener('click', openVideo);
+    if (el.videoCloseTop) el.videoCloseTop.addEventListener('click', closeVideo);
+    if (el.videoCloseFoot) el.videoCloseFoot.addEventListener('click', closeVideo);
+    if (el.videoDialog) {
+      el.videoDialog.addEventListener('click', (event) => {
+        if (event.target === el.videoDialog) closeVideo();
+      });
+      el.videoDialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        closeVideo();
+      });
+      el.videoDialog.addEventListener('close', () => {
+        if (el.keysVideo && !el.keysVideo.paused) el.keysVideo.pause();
+      });
+    }
+    window.addEventListener('online', syncVideoNote);
+    window.addEventListener('offline', syncVideoNote);
     if (el.certificateClose) el.certificateClose.addEventListener('click', () => el.certificateDialog.close());
     if (el.certificateCloseFoot) el.certificateCloseFoot.addEventListener('click', () => el.certificateDialog.close());
     if (el.certificatePrint) el.certificatePrint.addEventListener('click', () => window.print());
@@ -4050,6 +4197,20 @@
       });
     });
     if (el.talkSave) el.talkSave.addEventListener('click', () => saveTalkAnswer(false, { force: true }));
+    if (el.talkKeys) {
+      el.talkKeys.addEventListener('click', async (event) => {
+        const button = event.target.closest ? event.target.closest('[data-talk-key]') : null;
+        if (!button) return;
+        const index = Number(button.dataset.talkKey);
+        if (!Number.isInteger(index) || index < 0 || index >= COMPREHENSION_KEYS.length) return;
+        const session = talkTarget();
+        if (!session || index === (talkKeyIndex % COMPREHENSION_KEYS.length)) return;
+        stopTalkVoice();
+        await saveTalkAnswer(true);
+        talkKeyIndex = index;
+        renderTalkPrompt(session);
+      });
+    }
     if (el.talkAnswer) {
       el.talkAnswer.addEventListener('input', queueTalkAutosave);
       el.talkAnswer.addEventListener('blur', () => { if (talkSaveTimer) flushTalkAutosave(); });

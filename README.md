@@ -8,6 +8,8 @@ Buddy is the yellow cut-paper book friend (Hallmark **Hum** theme, `playful` gen
 
 ## What is in the app
 
+- **Reading-cycle graphics** follow before, during and after reading. The home screen shows the three-step reading cycle with original SVG art and the strategies used at each step. Every shelf story has its own cover art, the reading passage repeats that art in a “During reading” banner, and the Talk panel has a seven-key progress track that marks each strategy as Worked on, Now or Next and lets the child jump between keys without losing what they typed.
+- **7 Keys video** is a 1 min 36 s narrated, captioned explainer of all seven strategies, opened from “Watch the 7 Keys video” on the home screen. It plays in a dialog (pauses on close) and ships with burned-in captions, a poster image and an SRT caption file. The MP4 is streamed directly, not precached.
 - **Read something here** opens a shelf of nine original stories across Easy, Just right and Stretch, three at each level, each with three questions. Stories can also be read aloud with Read to me.
 - **Ask Buddy for a new story** asks the backend for a fresh story and three questions at the chosen level and topic.
 - **I read my own book** takes a title, optional author and a page range. Buddy first checks bundled page notes for the exact range. If the range is not covered it asks the backend to check the web. If the pages cannot be verified Buddy says so honestly and offers comprehension questions first, then the child writes or tells what happened.
@@ -86,7 +88,15 @@ The backend never accepts a page range wider than 200 pages and never guesses pa
 npm test               # content validation (622 checks) + 16 offline API contract tests
 ```
 
-Browser suites (Puppeteer + local Chrome) live outside the repo because they need machine-specific Chrome and Puppeteer paths. They cover the full story, seeded own-book, lookup miss/retry/success, AI story, retell, log/export, migration, offline and history flows, plus overflow screenshots at iPad landscape and portrait.
+Browser suites (Puppeteer + local Chrome) live outside the repo because they need machine-specific Chrome and Puppeteer paths. They cover the full story, seeded own-book, lookup miss/retry/success, AI story, retell, log/export, migration, offline and history flows, plus overflow screenshots at iPad landscape and portrait. The graphics and video regression covers the home reading cycle, story cover and passage art, Talk key-track jumping with answer preservation, and opening, playing and pausing the 7 Keys video.
+
+To rebuild the 7 Keys video locally (needs Google Chrome, `ffmpeg`, `ffprobe`, macOS `say` and `puppeteer-core`; set `PUPPETEER_PATH` if needed):
+
+```sh
+node scripts/video/build-7-keys-video.mjs
+```
+
+It rewrites `assets/video/7-keys-of-comprehension.mp4`, the poster JPG and the SRT captions. Keep the MP4 under Cloudflare’s 25 MiB static-asset file limit.
 
 ## Deploy on Cloudflare (free plan)
 
@@ -116,6 +126,7 @@ The static frontend can also be hosted on GitHub Pages, but Safari microphone ac
 ```
 index.html, styles.css, tokens.css, base.css, app.js, config.js, sw.js
 manifest.webmanifest, assets/            PWA shell, Buddy artwork, icons, fonts
+assets/video/                            7 Keys explainer MP4, poster and SRT captions
 content/                                 bundled stories and book notes
 backend/worker.js                        Cloudflare Worker API
 backend/server.mjs                       local static + API server
@@ -123,6 +134,7 @@ backend/.dev.vars.example                local secret template (copy to .dev.var
 scripts/validate-content.mjs             content checks
 scripts/test-api.mjs                     API contract tests
 scripts/build-cloudflare.mjs             builds dist/ for Workers Assets
+scripts/video/build-7-keys-video.mjs     renders the 7 Keys video (HTML frames + say + ffmpeg)
 wrangler.toml                            Cloudflare Worker + assets config
 AGENTS.md                                contributor notes
 ```
